@@ -120,8 +120,9 @@ v0), while a crash with no checkpoint at the state's version is refused.
   `P2P-AAI-*.AppImage`) are built by their own runners, not here. Builds are unsigned until the
   publisher adds signing certificates and notarisation.
 - The site lives in `apps/site` (static assets + a Worker that serves them) and is published on
-  Freebuff Sites: <https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site>. The preview
-  host and the Freebuff Sites project keep the names they were created with (neither can be renamed
+  Freebuff Sites at <https://p2p-aai.freebuff.site>, with
+  <https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site> as its preview. The hosts
+  and the Freebuff Sites project keep the names they were created with (none of them can be renamed
   from here); the page content is the P2P-AAI (AlphaAI) site in `apps/site`. Canonical, OG and
   sitemap URLs come from `apps/site/site.config.json`; move them with
   `bun run site:origin --set-target <preview|production>` (or `--set` for a new origin) and CI
@@ -149,17 +150,17 @@ This project used to be called Weft. The rename is visible in these places:
 - **Wire protocol and checkpoints**: the protocol magic and session labels are now `alphaai/1`
   (v1 is frozen at the rename), so a pre-rename node cannot handshake with this one. Checkpoint
   manifests in the pre-rename `weft-checkpoint-v1` format are still read, never written.
-- **Site host**: the Freebuff Sites preview and its project (still named "Weft — peer-to-peer LLM
-  training") keep the names they were created with, because neither can be renamed from here; the
-  site served there is this one.
+- **Site host**: the Freebuff Sites production and preview hosts and the project (still named
+  "Weft — peer-to-peer LLM training") keep the names they were created with, because none of them
+  can be renamed from here; the site served there is this one.
 - **Repository and clone directory**: a clone or remote keeps whatever name it was created with;
   nothing in the build or tests depends on the directory name.
 
 ## Status
 
 `v0.1.0` — the control plane, the algorithm and their tests are complete; the PyTorch worker trains
-real transformer checkpoints; the desktop shell packages for all three platforms; the site is live on a
-Freebuff Sites preview. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for what is explicitly **not** built
+real transformer checkpoints; the desktop shell packages for all three platforms; the site is live at
+<https://p2p-aai.freebuff.site>. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for what is explicitly **not** built
 yet (WebRTC hole punching, remote checkpoint storage, hierarchical aggregation, a pinned BPE tokenizer,
 worker-side audit replay, signed installers). Measured sparse-update and throughput results live in
 [`benchmarks/`](benchmarks/README.md) and are rerun by CI.
