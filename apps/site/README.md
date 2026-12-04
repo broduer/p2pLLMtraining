@@ -16,16 +16,19 @@ Freebuff Sites deploys Worker code plus static assets. The Worker is the shortes
 hands every request to the assets binding, so the site is edge-served and can be published without a
 server. There is no analytics, no cookie, no backend and no secret.
 
-## Live preview
+## Live sites
 
-**https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site**
+| Environment | URL | Publication |
+| --- | --- | --- |
+| production | **https://p2p-aai.freebuff.site** | published, deployed 2026-12-04 |
+| preview | **https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site** | published |
 
-The host and the Freebuff Sites project keep the names they were first created with — neither a
+The hosts and the Freebuff Sites project keep the names they were first created with — neither a
 deployment slug nor a project name can be renamed from here — and they serve this site. The
 project is now P2P-AAI (AlphaAI); the page content, title and 404 carry the new name.
 
-It is a Freebuff Sites *preview*, deployed with `sites_deploy` and its publication state checked with
-`sites_inspect` (`published: true`). Redeploying after an edit needs a new `requestId`.
+Both are Freebuff Sites deployments (`sites_deploy`); publication is checked with `sites_inspect`,
+and redeploying after an edit needs a new `requestId`.
 
 ## Site origin
 
@@ -59,7 +62,8 @@ bun run site:preflight              # files must be stamped for targets.preview
 bun run site:preflight:production   # files must be stamped for targets.production
 ```
 
-To move between environments, stamp the target and restore preview before committing:
+The committed pages are stamped for preview. To deploy production, stamp its target and restore
+preview before committing:
 
 ```bash
 bun run site:origin --set-target production
@@ -70,10 +74,14 @@ bun run site:preflight
 ```
 
 The deploy manifest is `apps/site/site.manifest.json`. Production is
-`site.config.json.targets.production` and is currently unpublished. Both preflights compare the
+`site.config.json.targets.production`, the URL in Live sites above. Both preflights compare the
 current `origin` to their target before checking files, so preview metadata cannot pass the
 production gate. A direct `sites_deploy` can still bypass the preflight; run it first in the same
 step as the deploy.
+
+A first deploy to a never-deployed production environment may auto-publish it. If publication is
+not approved, check `sites_inspect` immediately and unpublish; do not assume a deploy leaves
+production offline.
 
 ## Local preview
 
@@ -84,9 +92,10 @@ serves `/` and `/downloads.html`; `/downloads` will 404 there even though it is 
 
 ## Hosting analytics
 
-The Freebuff Sites preview is served by Cloudflare, which injects its own Web Analytics beacon into
-pages it serves. That is the host's request counting, not the node's: `alphaai` itself has no telemetry,
-and the page's footer says so rather than claiming the deployment sends nothing.
+Both Freebuff Sites environments are served by Cloudflare, which may inject its own Web Analytics
+beacon into pages it serves to browsers; a plain `curl` fetch does not receive it. That is the
+host's request counting, not the node's: `alphaai` itself has no telemetry, and the page's footer
+says so rather than claiming the deployment sends nothing.
 
 ## Content rules used on this page
 
