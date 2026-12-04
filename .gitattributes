@@ -1,0 +1,5 @@
+# Rendered docs are compared byte-for-byte by `bun run docs:build` + git status
+# in CI. Force LF on every platform so a Windows checkout with core.autocrlf=true
+# does not report the generated pages as modified.
+docs/** text eol=lf
+apps/site/public/docs/** text eol=lf
