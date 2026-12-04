@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>AlphaAI — node</title>
+<style>
+  :root { color-scheme: dark; --bg:#08090b; --panel:#0f1115; --line:#232830; --text:#e9e7e1; --muted:#a2a7ad; --acc:#d8ff5f; --warm:#ff9d5c; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+  * { box-sizing: border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif }
+  header { display:flex; align-items:center; gap:.7rem; padding:.9rem 1.1rem; border-bottom:1px solid var(--line) }
+  h1 { font-size:.85rem; letter-spacing:.14em; text-transform:uppercase; margin:0 }
+  .badge { font-family:var(--mono); font-size:.7rem; border:1px solid var(--line); border-radius:99px; padding:.1rem .5rem; color:var(--acc) }
+  main { padding:1.1rem; display:grid; gap:1rem; grid-template-columns:1fr 1fr }
+  @media (max-width:700px) { main { grid-template-columns:1fr } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:.9rem; min-width:0 }
+  h2 { font-size:.72rem; font-family:var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:0 0 .6rem; font-weight:500 }
+  label { display:grid; gap:.2rem; font-family:var(--mono); font-size:.68rem; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); margin-bottom:.5rem }
+  input[type=text], input[type=number] { background:#0a0c10; border:1px solid var(--line); border-radius:7px; color:var(--text); padding:.45rem .55rem; font:inherit }
+  .check { display:flex; align-items:center; gap:.5rem; font-family:inherit; font-size:.85rem; letter-spacing:0; text-transform:none; color:var(--text); margin-bottom:.4rem }
+  .row { display:flex; gap:.5rem }
+  button { background:var(--acc); color:#0c1200; border:0; border-radius:7px; padding:.5rem .8rem; font-weight:600; cursor:pointer }
+  button.ghost { background:none; border:1px solid var(--line); color:var(--text) }
+  pre { font-family:var(--mono); font-size:.74rem; background:#0a0c10; border:1px solid var(--line); border-radius:7px; padding:.6rem; overflow:auto; max-height:300px; margin:0; white-space:pre-wrap; overflow-wrap:anywhere }
+  a { color:var(--acc) }
+  .muted { color:var(--muted); font-size:.8rem }
+  .status { font-family:var(--mono); font-size:.76rem; color:var(--muted); margin-bottom:.6rem; overflow-wrap:anywhere }
+  .status b { color:var(--text); font-weight:500 }
+</style>
+</head>
+<body>
+<header>
+  <h1>AlphaAI</h1>
+  <span class="badge" id="state">starting</span>
+  <span class="muted" style="margin-left:auto" id="version"></span>
+</header>
+<main>
+  <section>
+    <h2>Node</h2>
+    <p class="status" id="status">starting the daemon…</p>
+    <div class="row">
+      <button id="open">Open dashboard</button>
+      <button id="restart" class="ghost">Restart node</button>
+    </div>
+    <h2 style="margin-top:1rem">Preferences</h2>
+    <label>Coordinator port<input type="number" id="port" min="0" max="65535"></label>
+    <label>Bandwidth cap (kbit/s, 0 = unlimited)<input type="number" id="bandwidth" min="0"></label>
+    <label>PyTorch worker command (empty = reference trainer)
+      <input type="text" id="worker" placeholder="python -m alphaai_pytorch.cli --model llm-33m --data corpus.txt">
+    </label>
+    <div class="check"><input type="checkbox" id="startOnLogin"><span>Start at login</span></div>
+    <div class="check"><input type="checkbox" id="launchMinimized"><span>Start hidden in the tray</span></div>
+    <div class="check"><input type="checkbox" id="closeToTray"><span>Keep training when the window closes</span></div>
+    <div class="check"><input type="checkbox" id="noBatteryPause"><span>Keep training on battery</span></div>
+    <button id="save">Save and restart</button>
+    <p class="muted" style="margin-top:.7rem">Every setting is local. AlphaAI has no account, no server and no telemetry.</p>
+  </section>
+  <section>
+    <h2>Node log</h2>
+    <pre id="log">loading…</pre>
+    <p class="muted">The dashboard itself is served on 127.0.0.1 and needs the one-time token in its URL.</p>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null;
+
+function fill(state) {
+  current = state;
+  $("state").textContent = state.running ? (state.url ? "running" : "starting") : "stopped";
+  $("version").textContent = "v" + state.version + " · " + state.platform;
+  $("status").textContent = state.url ? "dashboard " + state.url.replace(/\?.*$/, "") + " · daemon " + (state.running ? "running" : "stopped") : "waiting for the daemon…";
+  $("port").value = state.prefs.port ?? 7755;
+  $("bandwidth").value = state.prefs.bandwidth ?? 0;
+  $("worker").value = state.prefs.worker ?? "";
+  $("startOnLogin").checked = Boolean(state.prefs.startOnLogin);
+  $("launchMinimized").checked = Boolean(state.prefs.launchMinimized);
+  $("closeToTray").checked = Boolean(state.prefs.closeToTray);
+  $("noBatteryPause").checked = Boolean(state.prefs.noBatteryPause);
+  $("log").textContent = (state.log || []).join("\n") || "no output yet";
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+async function refresh() {
+  try {
+    fill(await window.alphaai.state());
+  } catch (error) {
+    $("state").textContent = "unavailable";
+    $("status").textContent = String(error);
+  }
+}
+
+$("save").addEventListener("click", async () => {
+  await window.alphaai.save({
+    port: Number($("port").value) || 7755,
+    bandwidth: Number($("bandwidth").value) || 0,
+    worker: $("worker").value.trim(),
+    startOnLogin: $("startOnLogin").checked,
+    launchMinimized: $("launchMinimized").checked,
+    closeToTray: $("closeToTray").checked,
+    noBatteryPause: $("noBatteryPause").checked,
+  });
+  await window.alphaai.restart();
+  await refresh();
+});
+
+$("restart").addEventListener("click", async () => {
+  await window.alphaai.restart();
+  await refresh();
+});
+
+$("open").addEventListener("click", () => window.alphaai.open());
+
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

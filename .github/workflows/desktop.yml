@@ -1,0 +1,104 @@
+name: desktop
+
+# Builds the P2P-AAI (AlphaAI) desktop shell for Windows, macOS and Linux.
+#
+# The installers are unsigned unless the repository has signing secrets: macOS
+# needs a Developer ID certificate and notarisation, Windows needs a code-signing
+# certificate. Until those exist the artefacts are development builds and the
+# workflow says so.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "packages/core/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the control plane
+        run: bun install
+
+      - name: Type check and test the control plane
+        run: |
+          bun run typecheck
+          bun run test
+
+      - name: Install the desktop shell
+        working-directory: apps/desktop
+        run: bun install
+
+      - name: Generate the icon
+        working-directory: apps/desktop
+        run: bun run gen:icon
+
+      - name: Build the installer
+        working-directory: apps/desktop
+        env:
+          # macOS signing is optional: without these the DMG is unsigned.
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Windows signing is optional too.
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: bunx electron-builder --publish never
+
+      # The installer is the one artefact a user actually runs, so prove the
+      # packaged shell starts the daemon instead of only packaging it.
+      - name: Smoke-test the packaged Windows shell
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        timeout-minutes: 10
+        run: release/win-unpacked/P2P-AAI.exe --self-test
+
+      # Prove the artifact a user actually installs, not only the unpacked
+      # build: silent-install into a temp prefix, then train and resume two
+      # peers through the installed resources/core with the bundled runtime.
+      - name: Install and smoke-test the Windows installer
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $installer = Get-ChildItem "release/P2P-AAI Setup *.exe" | Select-Object -First 1
+          if (-not $installer) { throw "no NSIS installer was built" }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./test/install-smoke.ps1 -Installer "$($installer.FullName)"
+
+      - name: Upload the artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2p-aai-desktop-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+          if-no-files-found: warn

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+out/
+*.log
+.alphaai/
+.DS_Store
+apps/desktop/release/
+apps/site/dist/
+packages/pytorch/*.egg-info/
+packages/pytorch/**/__pycache__/
+.pytest_cache/
+.venv/
+data/
+apps/desktop/build/icon.png
+.crosscheck.json

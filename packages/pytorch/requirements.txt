@@ -1,0 +1,4 @@
+# PyTorch is the only real dependency. Pick the wheel for your platform: on a
+# CUDA machine install torch with the matching CUDA index URL first.
+torch>=2.4
+numpy>=1.26

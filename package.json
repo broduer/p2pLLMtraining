@@ -1,0 +1,33 @@
+{
+  "name": "p2p-aai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "P2P-AAI (AlphaAI) — peer-to-peer distributed training for LLMs and other large models",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "test": "node --test packages/core/test/unit.test.ts packages/core/test/integration.test.ts apps/desktop/test/prefs.test.mjs",
+    "test:worker": "node --test packages/core/test/worker.test.ts",
+    "test:all": "node --test packages/core/test/unit.test.ts packages/core/test/integration.test.ts packages/core/test/resume.test.ts apps/desktop/test/prefs.test.mjs packages/core/test/worker.test.ts",
+    "test:resume": "node --test packages/core/test/resume.test.ts",
+    "test:python": "cd packages/pytorch && python -m alphaai_pytorch.cli --model llm-33m --layers 2 --d-model 64 --heads 4 --seq-len 32 --selftest",
+    "test:pytest": "python -m pytest packages/pytorch/tests -q",
+    "test:bridge": "python packages/pytorch/tools/bridge_e2e.py",
+    "crosscheck": "PYTHONPATH=packages/pytorch python packages/pytorch/alphaai_pytorch/tools/crosscheck.py write .crosscheck.json && node packages/core/test/crosscheck.ts .crosscheck.json",
+    "typecheck": "tsc -p packages/core/tsconfig.json",
+    "alphaai": "node packages/core/src/cli.ts",
+    "ui": "node packages/core/src/cli.ts node start",
+
+    "desktop": "cd apps/desktop && bun run start",
+    "desktop:self-test": "cd apps/desktop && bun run self-test",
+    "dist": "cd apps/desktop && bun run dist",
+    "worker": "python -m alphaai_pytorch.cli",
+    "check": "bun run typecheck && bun run test"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^24.10.1"
+  }
+}
