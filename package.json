@@ -10,14 +10,18 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "test": "node --test packages/core/test/unit.test.ts packages/core/test/integration.test.ts apps/desktop/test/prefs.test.mjs",
+    "test": "node --test packages/core/test/unit.test.ts packages/core/test/integration.test.ts apps/desktop/test/prefs.test.mjs tools/site-origin.test.mjs",
     "test:worker": "node --test packages/core/test/worker.test.ts",
-    "test:all": "node --test packages/core/test/unit.test.ts packages/core/test/integration.test.ts packages/core/test/resume.test.ts apps/desktop/test/prefs.test.mjs packages/core/test/worker.test.ts",
+    "test:all": "node --test packages/core/test/unit.test.ts packages/core/test/integration.test.ts packages/core/test/resume.test.ts apps/desktop/test/prefs.test.mjs packages/core/test/worker.test.ts tools/site-origin.test.mjs",
     "test:resume": "node --test packages/core/test/resume.test.ts",
     "test:python": "cd packages/pytorch && python -m alphaai_pytorch.cli --model llm-33m --layers 2 --d-model 64 --heads 4 --seq-len 32 --selftest",
     "test:pytest": "python -m pytest packages/pytorch/tests -q",
     "test:bridge": "python packages/pytorch/tools/bridge_e2e.py",
     "crosscheck": "PYTHONPATH=packages/pytorch python packages/pytorch/alphaai_pytorch/tools/crosscheck.py write .crosscheck.json && node packages/core/test/crosscheck.ts .crosscheck.json",
+    "bench": "cd packages/pytorch && python -m alphaai_pytorch.benchmark",
+    "bench:check": "cd packages/pytorch && python -m alphaai_pytorch.benchmark --check",
+    "bench:refresh": "cd packages/pytorch && python -m alphaai_pytorch.benchmark --check --out ../../benchmarks/results.json",
+    "check:bench": "node tools/check-bench.mjs",
     "typecheck": "tsc -p packages/core/tsconfig.json",
     "alphaai": "node packages/core/src/cli.ts",
     "ui": "node packages/core/src/cli.ts node start",
@@ -27,8 +31,12 @@
     "worker": "python -m alphaai_pytorch.cli",
     "build:core": "cd packages/core && bun run build",
     "docs:build": "node tools/build-docs.mjs",
+    "site:origin": "node tools/site-origin.mjs",
+    "check:origin": "node tools/site-origin.mjs --check",
+    "site:preflight": "node tools/site-origin.mjs --check --target preview && node tools/check-site.mjs",
+    "site:preflight:production": "node tools/site-origin.mjs --check --target production && node tools/check-site.mjs",
     "check:site": "node tools/check-site.mjs",
-    "check": "bun run typecheck && bun run test && bun run check:site"
+    "check": "bun run typecheck && bun run test && bun run check:origin && bun run check:site && bun run check:bench"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

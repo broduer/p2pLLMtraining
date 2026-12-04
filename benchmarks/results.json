@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "benchmark": "alphaai-sparse-throughput-v1",
+  "measuredAt": "2026-12-04T15:04:13+00:00",
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 23 Model 113 Stepping 0, AuthenticAMD",
+    "python": "3.12.10",
+    "torch": "2.11.0+cpu",
+    "torchThreads": 6,
+    "cpuCount": 12,
+    "device": "cpu",
+    "dtype": "fp32"
+  },
+  "model": {
+    "preset": "llm-33m",
+    "parameters": 10721664,
+    "tensors": 44,
+    "layers": 6,
+    "dModel": 384,
+    "heads": 6,
+    "vocab": 260
+  },
+  "settings": {
+    "topK": 0.003,
+    "innerSteps": 40,
+    "batchSize": 4,
+    "seqLen": 128,
+    "warmupSteps": 1
+  },
+  "sparseUpdate": {
+    "bytes": 161187,
+    "megabytes": 0.161187,
+    "coordinates": 32167,
+    "bytesPerCoordinate": 5.011,
+    "tensors": 44,
+    "decoded": true
+  },
+  "denseTraffic": {
+    "bytesPerStep": 42886656,
+    "ringFactor": 2,
+    "innerSteps": 40,
+    "bytesPerRound": 3430932480,
+    "gigabytesPerRound": 3.431
+  },
+  "compressionRatio": 21285.4,
+  "throughput": {
+    "tokensPerSecond": 2234.1,
+    "samplesPerSecond": 17.5,
+    "stepsPerSecond": 4.36,
+    "stepMilliseconds": 229.18,
+    "tokens": 20480,
+    "steps": 40,
+    "loss": 0.966541,
+    "elapsedSeconds": 9.167
+  },
+  "uploadSeconds": {
+    "2Mbit": 0.645,
+    "10Mbit": 0.129,
+    "50Mbit": 0.026
+  },
+  "checks": {
+    "passed": true,
+    "failures": []
+  }
+}

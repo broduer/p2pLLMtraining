@@ -1,0 +1,7 @@
+{
+  "origin": "https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site",
+  "targets": {
+    "preview": "https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site",
+    "production": "https://p2p-aai.freebuff.site"
+  }
+}

@@ -114,14 +114,46 @@ The run pins the corpus SHA-256, so a peer pointing at a different file is refus
 
 ## Presets
 
-| preset | params (approx) |
+| preset | parameters |
 |---|---|
-| `llm-33m` | 33M |
-| `llm-124m` | 123.5M |
+| `llm-33m` | 10,721,664 (measured; the name is historical) |
+| `llm-124m` | 123.5M (nominal) |
 | `llm-350m` | 350M |
 | `llm-1b` | 1B |
 
-Run `python -m alphaai_pytorch.cli --describe` for the exact counts of the resolved spec.
+Run `python -m alphaai_pytorch.cli --describe` for the exact counts of the resolved spec. The preset
+names are historical: `llm-33m` trains **10,721,664** parameters, as the benchmark below measures.
+
+## Benchmark
+
+The benchmark trains a preset for 40 AdamW inner steps on deterministic batches, forms the real
+DiLoCo pseudogradient, sparsifies it with the production top-k/int8 codec, decodes the wire blob back,
+and reports the exact frame size with tokens/s. `--check` fails if the blob does not decode, the frame
+is empty, or throughput is not positive; CI runs it on every push.
+
+```bash
+bun run bench -- --check
+bun run bench:refresh          # rewrite benchmarks/results.json
+```
+
+Refreshing rewrites the committed result; then update the site cards and the table below and run
+`bun run check:bench` so the displayed numbers and the JSON cannot drift.
+
+Measured 2026-12-04 on Windows 11 (AMD64, 6 PyTorch threads), Python 3.12.10, PyTorch 2.11.0+cpu:
+
+| metric | value |
+|---|---|
+| trainable parameters | 10,721,664 across 44 tensors |
+| top-k | 0.3% → 32,167 coordinates |
+| sparse frame | 161,187 bytes (0.161 MB) |
+| dense traffic, 40 steps × ring 2× | 3.43 GB |
+| compression ratio | 21,285× |
+| throughput | 2,234 tokens/s (4.36 steps/s, 4 × 128 tokens/step) |
+
+The sparse size is deterministic for a preset, top-k and step count; throughput depends on the
+machine, so every result records the CPU, thread count, Python and Torch versions. The committed
+result is `benchmarks/results.json`; `tools/check-bench.mjs` keeps the site's cards in sync with it.
+No 7B model is measured here.
 
 ## Checks
 
@@ -133,4 +165,5 @@ bun run test:python                                   # AlphaAI's wrapper for th
 bun run test:pytest                                   # AlphaAI's wrapper for the pytest suite
 bun run test:bridge                                   # AlphaAI's wrapper for the stdio bridge e2e
 bun run crosscheck                                    # Python and TypeScript, same params hash
+bun run bench -- --check                              # measured sparse update and CPU throughput
 ```

@@ -30,7 +30,8 @@ bun run check:site    # protocol examples, compact width, required assets
 
 If your change touches Python or the wire format, also run `bun run test:pytest`, `bun run test:bridge`
 and `bun run crosscheck` (Python and TypeScript must produce the same canonical hash). If it touches the
-site, run `bun run docs:build` when `docs/*.md` changed, and look at the page at 320 px and 1440 px.
+site, run `bun run docs:build` when `docs/*.md` changed, run `bun run check:origin` if you touched
+metadata, and look at the page at 320 px and 1440 px.
 
 CI runs the same commands on Linux, plus the Python suites on a CPU torch wheel. macOS and Windows
 packaging lives in `.github/workflows/desktop.yml`.

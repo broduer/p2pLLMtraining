@@ -124,6 +124,12 @@ jobs:
       - name: Three Python workers through a real run
         run: bun run test:worker
 
+      # Measured sparse frame + throughput; fails if the wire blob does not
+      # decode or a metric is not a positive number.
+      - name: Sparse update and throughput benchmark
+        working-directory: packages/pytorch
+        run: python -m alphaai_pytorch.benchmark --check --compare ../../benchmarks/results.json
+
   site:
     name: static site checks
     runs-on: ubuntu-latest
@@ -153,5 +159,11 @@ jobs:
             exit 1
           fi
 
+      - name: Site metadata matches the configured origin
+        run: node tools/site-origin.mjs --check
+
       - name: Protocol pairs, compact widths and required assets
         run: node tools/check-site.mjs
+
+      - name: Site numbers match the committed benchmark
+        run: node tools/check-bench.mjs

@@ -85,6 +85,7 @@ bun run test:pytest        # the PyTorch package's own pytest suite
 bun run test:bridge        # stdio bridge end-to-end against the real Python worker
 bun run test:python        # Python selftest: tiny model, loss falls, sparse round-trip
 bun run crosscheck         # Python and TypeScript produce the same canonical parameter hash
+bun run bench -- --check   # measured sparse-update size and CPU training throughput
 bun run desktop:self-test  # headless Electron shell: live daemon, token dashboard, clean stop
 bun run alphaai doctor        # devices, memory, policy, paths on this machine
 ```
@@ -121,7 +122,10 @@ v0), while a crash with no checkpoint at the state's version is refused.
 - The site lives in `apps/site` (static assets + a Worker that serves them) and is published on
   Freebuff Sites: <https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site>. The preview
   host and the Freebuff Sites project keep the names they were created with (neither can be renamed
-  from here); the page content is the P2P-AAI (AlphaAI) site in `apps/site`.
+  from here); the page content is the P2P-AAI (AlphaAI) site in `apps/site`. Canonical, OG and
+  sitemap URLs come from `apps/site/site.config.json`; move them with
+  `bun run site:origin --set-target <preview|production>` (or `--set` for a new origin) and CI
+  checks they agree.
 
 ## Trust in one line
 
@@ -157,7 +161,8 @@ This project used to be called Weft. The rename is visible in these places:
 real transformer checkpoints; the desktop shell packages for all three platforms; the site is live on a
 Freebuff Sites preview. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for what is explicitly **not** built
 yet (WebRTC hole punching, remote checkpoint storage, hierarchical aggregation, a pinned BPE tokenizer,
-worker-side audit replay, signed installers, benchmarks).
+worker-side audit replay, signed installers). Measured sparse-update and throughput results live in
+[`benchmarks/`](benchmarks/README.md) and are rerun by CI.
 
 ## License
 

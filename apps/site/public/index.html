@@ -231,51 +231,52 @@
   <section class="section section--alt" id="math" aria-labelledby="math-title">
     <div class="wrap">
       <div class="section-head">
-        <p class="kicker">02 — the arithmetic</p>
+        <p class="kicker">02 — measured, with the arithmetic shown</p>
         <h2 id="math-title">What the wire actually carries</h2>
-        <p class="section-lede">Illustrative arithmetic for a 7B parameter model, fp32 parameters, and a
-        ring all-reduce that moves each byte about twice. Your numbers depend on the model, the top-k
-        fraction and the round length.</p>
+        <p class="section-lede">Measured on the repository's PyTorch worker with the <code>llm-33m</code>
+        preset: 10,721,664 trainable parameters, 40 AdamW inner steps on deterministic synthetic
+        batches, then the real pseudogradient sparsified at top-k 0.3% with int8 values. Dense traffic is the same parameter count × 4 bytes
+        × a ring all-reduce's 2× × 40 steps. The benchmark runs in CI and prints its environment.</p>
       </div>
 
       <div class="math-grid">
         <article class="math-card reveal">
           <p class="math-label">Full-gradient all-reduce</p>
-          <p class="math-big">≈ 56 <span>GB per step</span></p>
-          <p class="math-detail">7B × 4 bytes = 28 GB; a ring all-reduce moves ≈ 2× that. Over 40 inner
-          steps: ≈ 2.2 TB per round.</p>
+          <p class="math-big">≈ 3.43 <span>GB per round</span></p>
+          <p class="math-detail">10.7M parameters × 4 bytes ≈ 42.9 MB per step; a ring all-reduce moves
+          ≈2× that, and 40 inner steps ≈ 3.43 GB. Calculated from the measured parameter count, not a
+          network test.</p>
         </article>
 
         <article class="math-card reveal">
-          <p class="math-label">AlphaAI, top-k = 0.3%, int8</p>
-          <p class="math-big">≈ 105 <span>MB per round</span></p>
-          <p class="math-detail">21M coordinates × (1-byte value + 4-byte index) ≈ 105 MB per peer per
-          round, independent of the number of inner steps.</p>
+          <p class="math-label">AlphaAI, top-k = 0.3%, int8 — measured</p>
+          <p class="math-big">0.16 <span>MB per round</span></p>
+          <p class="math-detail">32,167 coordinates from the real pseudogradient: 4-byte index + int8
+          value + per-tensor scale = 161,187 bytes. Independent of the number of inner steps.</p>
         </article>
 
         <article class="math-card math-card--accent reveal">
           <p class="math-label">Difference</p>
-          <p class="math-big">≈ 21,000<span>×</span></p>
-          <p class="math-detail">Same round budget, three orders of magnitude fewer bytes — enough for a
-          home upload link to carry. Bandwidth also decides <code>top-k</code>: small links send less.</p>
+          <p class="math-big">21,285<span>×</span></p>
+          <p class="math-detail">Derived: 3.43 GB dense round traffic ÷ the 161,187-byte sparse frame.
+          On a 2 Mbit/s link the measured frame uploads in ≈0.65 s; at 10 Mbit/s ≈0.13 s.</p>
         </article>
 
         <article class="math-card reveal">
-          <p class="math-label">Per peer per round, by link</p>
-          <table class="math-table">
-            <caption class="sr-only">Illustrative upload time for a 105 MB round update</caption>
-            <thead><tr><th scope="col">Upload</th><th scope="col">Time</th></tr></thead>
-            <tbody>
-              <tr><td>2 Mbit/s</td><td>≈ 7 min</td></tr>
-              <tr><td>10 Mbit/s</td><td>≈ 84 s</td></tr>
-              <tr><td>50 Mbit/s</td><td>≈ 17 s</td></tr>
-            </tbody>
-          </table>
+          <p class="math-label">Training throughput — measured</p>
+          <p class="math-big">≈ 2,200 <span>tokens/s</span></p>
+          <p class="math-detail">40 steps × 4 samples × 128 tokens on 6 CPU threads (Windows 11,
+          PyTorch 2.11 CPU): 4.36 steps/s. One CPU preset — not a GPU or swarm number. Timings vary by
+          machine; the size does not.</p>
         </article>
       </div>
-      <p class="fineprint">All figures above are illustrative arithmetic, not a measured benchmark.
-      Memory: 7B fp32 is ≈ 28 GB of weights, so real 7B work needs sharded or quantized storage —
-      the PyTorch worker supports bf16, LoRA and OOM backoff, not magic.</p>
+      <p class="fineprint">Measured 2026-12-04 with <code>bun run bench</code> (Python 3.12,
+      PyTorch 2.11.0+cpu, AMD64, 6 threads); every run re-checks that the sparse blob decodes. Reproduce
+      with <code>cd packages/pytorch &amp;&amp; python -m alphaai_pytorch.benchmark --check</code> after
+      installing <code>packages/pytorch/requirements.txt</code>; see the
+      <a href="/docs/pytorch.html#benchmark">benchmark notes</a>. Memory: a 7B fp32 model is ≈28 GB of
+      weights, so real 7B work needs sharding or quantization — the worker supports bf16, LoRA and OOM
+      backoff.</p>
     </div>
   </section>
 
@@ -607,7 +608,7 @@ blob := per tensor:
 
       <div class="dash" role="img" aria-label="Illustrative AlphaAI dashboard: round 128, loss falling from 2.31 to 1.87 across four rounds, five peers with contributions and update acceptance. Marked illustrative.">
         <div class="dash-head">
-          <span class="dash-title">alphaai · llm-124m · run <code>7c1f…</code></span>
+          <span class="dash-title">alphaai · llm-33m · run <code>7c1f…</code></span>
           <span class="dash-badge">illustrative</span>
         </div>
 
@@ -615,7 +616,7 @@ blob := per tensor:
           <div><span class="dash-k">round</span><span class="dash-v">128</span></div>
           <div><span class="dash-k">peers</span><span class="dash-v">5 / 6</span></div>
           <div><span class="dash-k">loss</span><span class="dash-v">1.87</span><span class="dash-d">−0.11</span></div>
-          <div><span class="dash-k">update size</span><span class="dash-v">104 MB</span></div>
+          <div><span class="dash-k">update size</span><span class="dash-v">0.16 MB</span></div>
           <div><span class="dash-k">rejected</span><span class="dash-v">1</span></div>
         </div>
 
@@ -789,8 +790,9 @@ bun run dist:linux      # AppImage + deb</span></code></pre>
         <summary>Can I really train a 7B model on my gaming PC?</summary>
         <p>No. A 7B model in fp32 is ≈ 28 GB of weights before activations and optimizer state, which
         does not fit comfortably on one consumer GPU. Realistic single-machine work is a small model, a
-        LoRA fine-tune, or a quantized run. The 7B arithmetic above is about <em>bandwidth</em>, not
-        memory. Be skeptical of anyone promising otherwise.</p>
+        LoRA fine-tune, or a quantized run. The measured bandwidth section above uses the
+        10.7M-parameter <code>llm-33m</code> preset; scaling to 7B changes the memory requirement, not
+        the point about round traffic. Be skeptical of anyone promising otherwise.</p>
       </details>
 
       <details class="reveal">
@@ -904,8 +906,8 @@ bun run dist:linux      # AppImage + deb</span></code></pre>
 
     <p class="foot-legal">v0.1.0 · early access · MIT · the node itself has no accounts, no
     user telemetry and no central server (this hosting preview adds its provider's own request
-    analytics). AlphaAI is not affiliated with any model vendor. Figures on this page are illustrative
-    arithmetic unless labelled otherwise.</p>
+    analytics). AlphaAI is not affiliated with any model vendor. Figures on this page are measured by
+    the repository benchmark where labelled, or state their arithmetic.</p>
   </div>
 </footer>
 

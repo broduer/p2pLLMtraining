@@ -166,16 +166,16 @@ the peer says so (<code>round_closed</code>) instead of pretending.</li>
 <thead>
 <tr>
 <th>preset</th>
-<th>params (approx)</th>
+<th>parameters</th>
 </tr>
 </thead>
 <tbody><tr>
 <td><code>llm-33m</code></td>
-<td>33M</td>
+<td>10,721,664 (measured; the name is historical)</td>
 </tr>
 <tr>
 <td><code>llm-124m</code></td>
-<td>123.5M</td>
+<td>123.5M (nominal)</td>
 </tr>
 <tr>
 <td><code>llm-350m</code></td>
@@ -186,7 +186,55 @@ the peer says so (<code>round_closed</code>) instead of pretending.</li>
 <td>1B</td>
 </tr>
 </tbody></table></div>
-<p>Run <code>python -m alphaai_pytorch.cli --describe</code> for the exact counts of the resolved spec.</p>
+<p>Run <code>python -m alphaai_pytorch.cli --describe</code> for the exact counts of the resolved spec. The preset
+names are historical: <code>llm-33m</code> trains <strong>10,721,664</strong> parameters, as the benchmark below measures.</p>
+<h2 id="benchmark">Benchmark</h2>
+<p>The benchmark trains a preset for 40 AdamW inner steps on deterministic batches, forms the real
+DiLoCo pseudogradient, sparsifies it with the production top-k/int8 codec, decodes the wire blob back,
+and reports the exact frame size with tokens/s. <code>--check</code> fails if the blob does not decode, the frame
+is empty, or throughput is not positive; CI runs it on every push.</p>
+<pre><code class="language-bash">bun run bench -- --check
+bun run bench:refresh          # rewrite benchmarks/results.json
+</code></pre>
+<p>Refreshing rewrites the committed result; then update the site cards and the table below and run
+<code>bun run check:bench</code> so the displayed numbers and the JSON cannot drift.</p>
+<p>Measured 2026-12-04 on Windows 11 (AMD64, 6 PyTorch threads), Python 3.12.10, PyTorch 2.11.0+cpu:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th>metric</th>
+<th>value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>trainable parameters</td>
+<td>10,721,664 across 44 tensors</td>
+</tr>
+<tr>
+<td>top-k</td>
+<td>0.3% → 32,167 coordinates</td>
+</tr>
+<tr>
+<td>sparse frame</td>
+<td>161,187 bytes (0.161 MB)</td>
+</tr>
+<tr>
+<td>dense traffic, 40 steps × ring 2×</td>
+<td>3.43 GB</td>
+</tr>
+<tr>
+<td>compression ratio</td>
+<td>21,285×</td>
+</tr>
+<tr>
+<td>throughput</td>
+<td>2,234 tokens/s (4.36 steps/s, 4 × 128 tokens/step)</td>
+</tr>
+</tbody></table></div>
+<p>The sparse size is deterministic for a preset, top-k and step count; throughput depends on the
+machine, so every result records the CPU, thread count, Python and Torch versions. The committed
+result is <code>benchmarks/results.json</code>; <code>tools/check-bench.mjs</code> keeps the site&#39;s cards in sync with it.
+No 7B model is measured here.</p>
 <h2 id="checks">Checks</h2>
 <pre><code class="language-bash">python -m alphaai_pytorch.selftest                       # 12 checks, tiny model on CPU
 python -m pytest packages/pytorch/tests -q             # if pytest is installed
@@ -195,6 +243,7 @@ bun run test:python                                   # AlphaAI&#39;s wrapper fo
 bun run test:pytest                                   # AlphaAI&#39;s wrapper for the pytest suite
 bun run test:bridge                                   # AlphaAI&#39;s wrapper for the stdio bridge e2e
 bun run crosscheck                                    # Python and TypeScript, same params hash
+bun run bench -- --check                              # measured sparse update and CPU throughput
 </code></pre>
 
 </main>

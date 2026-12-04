@@ -21,6 +21,7 @@ shipped work.
 | Resource policy | bandwidth token bucket, memory floor, battery pause | `alphaai doctor` |
 | CLI | id, doctor, config, node start, run create/join/resume/list/status/invite | manual + integration through the API |
 | PyTorch worker | transformer, LoRA, AdamW, sparse int8, bridge | `python -m alphaai_pytorch.cli --selftest`, `test/worker.test.ts` |
+| Benchmark | real sparse-update size and CPU training throughput, with a committed result | `bun run bench -- --check` (CI) |
 | Cross-language hashing | Python and TypeScript produce the same canonical hash | `tools/crosscheck.py` + `test/crosscheck.ts` |
 | Desktop shell | Electron tray, window, settings, autostart, installers | `node --check`, `electron-builder` config, CI workflow |
 | Marketing site | static site + Worker, deployed to Freebuff Sites | preview inspection |
@@ -43,5 +44,3 @@ shipped work.
 8. **Run discovery.** Seed addresses and peer exchange exist in the protocol sketch; only manual
    `--host`/`--port` joins are wired in the CLI today.
 9. **Multi-run hosts.** One node owns or joins one run at a time.
-10. **Benchmarks.** No throughput or convergence benchmark is claimed. Numbers on the site are
-    labelled arithmetic, not measurements.

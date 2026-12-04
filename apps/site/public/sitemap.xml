@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/</loc><lastmod>2026-12-04</lastmod><priority>1.0</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/downloads.html</loc><lastmod>2026-12-04</lastmod><priority>0.8</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/privacy.html</loc><lastmod>2026-12-04</lastmod><priority>0.3</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/downloads</loc><lastmod>2026-12-04</lastmod><priority>0.8</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/privacy</loc><lastmod>2026-12-04</lastmod><priority>0.3</priority></url>
   <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/</loc><lastmod>2026-12-04</lastmod><priority>0.8</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/protocol.html</loc><lastmod>2026-12-04</lastmod><priority>0.7</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/security.html</loc><lastmod>2026-12-04</lastmod><priority>0.7</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/architecture.html</loc><lastmod>2026-12-04</lastmod><priority>0.6</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/operations.html</loc><lastmod>2026-12-04</lastmod><priority>0.7</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/pytorch.html</loc><lastmod>2026-12-04</lastmod><priority>0.6</priority></url>
-  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/roadmap.html</loc><lastmod>2026-12-04</lastmod><priority>0.5</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/protocol</loc><lastmod>2026-12-04</lastmod><priority>0.7</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/security</loc><lastmod>2026-12-04</lastmod><priority>0.7</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/architecture</loc><lastmod>2026-12-04</lastmod><priority>0.6</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/operations</loc><lastmod>2026-12-04</lastmod><priority>0.7</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/pytorch</loc><lastmod>2026-12-04</lastmod><priority>0.6</priority></url>
+  <url><loc>https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/docs/roadmap</loc><lastmod>2026-12-04</lastmod><priority>0.5</priority></url>
 </urlset>
