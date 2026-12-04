@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="P2P-AAI (AlphaAI) privacy: the site is static and sets no cookies, Cloudflare serves it and may record request data, and the node software sends no telemetry." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="canonical" href="https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/privacy.html" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body class="subpage">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/" aria-label="AlphaAI home">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="1" y="1" width="38" height="38" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35" />
+        <path d="M8 12h24M8 20h24M8 28h24" stroke="currentColor" stroke-width="1.6" />
+        <path d="M13 7v26M20 7v26M27 7v26" stroke="#ff9d5c" stroke-width="1.6" opacity=".9" />
+      </svg>
+      <span class="brand-name">AlphaAI</span>
+    </a>
+    <nav class="nav" aria-label="Secondary">
+      <a href="/">Home</a>
+      <a href="./docs/">Docs</a>
+      <a href="downloads.html">Downloads</a>
+      <a href="privacy.html" aria-current="page">Privacy</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">Privacy</p>
+      <h1>What this site collects, and what it does not</h1>
+      <p class="section-lede">This page is static, the node is local, and neither has accounts. The only
+      data path that exists is the host serving these files — this page explains it.</p>
+    </div>
+
+    <h2 class="sr-only">What this site collects</h2>
+    <div class="cards cards--single">
+      <article class="card">
+        <h3>The page itself sets nothing</h3>
+        <p>There are no accounts, forms, comments, sign-ups or cookies. The site stores nothing in your
+        browser: <code>main.js</code> handles the nav toggle, tab switching, copy buttons and
+        reveal-on-scroll, and it uses no <code>localStorage</code>, no <code>sessionStorage</code> and no
+        tracking IDs.</p>
+        <p>This page loads its own <code>styles.css</code> and the host's Cloudflare beacon; it does not
+        load <code>main.js</code>, because it has no interactive controls. There are no web fonts, no
+        third-party images, and no tracking IDs of this project's own.</p>
+      </article>
+
+      <article class="card">
+        <h3>Hosting and request data</h3>
+        <p>The site is served as static files by Cloudflare. Cloudflare may record request metadata such as
+        IP address, user agent, requested path and timestamp, and its Web Analytics / RUM beacon may report
+        page views and Core Web Vitals. That processing is Cloudflare's, governed by the
+        <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a>, not by this
+        project.</p>
+        <p class="fineprint">The project does not receive, store or analyse that telemetry, and has no server
+        of its own for this site.</p>
+      </article>
+
+      <article class="card">
+        <h3>The clipboard</h3>
+        <p>The Copy buttons write the command you asked for to your clipboard. Nothing is read from the
+        clipboard, and nothing is sent anywhere when you copy.</p>
+      </article>
+
+      <article class="card">
+        <h3>The node software is separate</h3>
+        <p>Running <code>alphaai</code> is not using this website. The daemon runs on your machine, keeps its
+        identity, runs, logs and checkpoints under <code>~/.alphaai</code>, and serves its dashboard on
+        <code>127.0.0.1</code> with a one-time token. It sends no telemetry and there is no central server.</p>
+        <p>Training data stays local: a peer reads only its own byte range, and the wire carries a sparse,
+        quantised pseudogradient rather than your shard. Checkpoints contain weights, not your data, and you
+        choose which ones to host.</p>
+      </article>
+
+      <article class="card">
+        <h3>Reporting a privacy issue</h3>
+        <p>Open an issue in the
+        <a href="https://github.com/broduer/p2pLLMtraining/issues">repository</a>, or use GitHub's private
+        security advisory flow for anything sensitive. The protocol's own threat model is in
+        <a href="./docs/">the documentation</a>.</p>
+        <p class="fineprint">Last updated 4 December 2026. If this page changes, the date above changes
+        with it.</p>
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="1" y="1" width="38" height="38" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35" />
+        <path d="M8 12h24M8 20h24M8 28h24" stroke="currentColor" stroke-width="1.6" />
+        <path d="M13 7v26M20 7v26M27 7v26" stroke="#ff9d5c" stroke-width="1.6" opacity=".9" />
+      </svg>
+      <div>
+        <p class="brand-name">AlphaAI</p>
+        <p class="fineprint">P2P-AAI — peer-to-peer training for language models. MIT licensed.</p>
+      </div>
+    </div>
+    <nav class="foot-nav" aria-label="Footer">
+      <div>
+        <h3>Site</h3>
+        <a href="/">Home</a>
+        <a href="./docs/">Documentation</a>
+        <a href="downloads.html">Downloads</a>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/broduer/p2pLLMtraining">Repository</a>
+      </div>
+    </nav>
+    <p class="foot-legal">v0.1.0 · early access · MIT. Installers are unsigned CI artifacts until signing is
+    configured. Figures on the home page are illustrative arithmetic unless labelled otherwise.</p>
+  </div>
+</footer>
+</body>
+</html>

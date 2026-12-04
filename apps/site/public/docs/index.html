@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Documentation — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="P2P-AAI (AlphaAI) documentation: wire protocol, security model, architecture, operations, PyTorch worker and roadmap." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../styles.css" />
+<link rel="stylesheet" href="../docs.css" />
+</head>
+<body class="doc-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="doc-head">
+  <div class="doc-head-inner">
+    <a class="doc-brand" href="../" aria-label="AlphaAI home">AlphaAI</a>
+    <nav class="doc-nav" aria-label="Documentation">
+      <a href="../">Home</a>
+      <a href="./">Docs</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="doc doc-index">
+  <p class="doc-kicker">Documentation</p>
+  <h1>The contract, the threats, the machine room</h1>
+  <p class="doc-lede">These pages are rendered from the Markdown in <code>docs/</code> at the root of
+  the repository, so the site and the source cannot disagree. Everything under v0.1.0 is
+  implemented and covered by a test or a verification command; everything next is labelled.</p>
+  <ul class="doc-list">
+      <li>
+        <a href="protocol.html">
+          <strong>Wire protocol v1</strong>
+          <span>Framing, handshake, AEAD frames, keys, invites and round messages — the frozen v1 contract between any two nodes.</span>
+        </a>
+      </li>
+      <li>
+        <a href="security.html">
+          <strong>Security model</strong>
+          <span>The threat model: what is defended, by which mechanism, and the limits this project states honestly.</span>
+        </a>
+      </li>
+      <li>
+        <a href="architecture.html">
+          <strong>Architecture</strong>
+          <span>The control plane and the compute plane, module by module, and exactly where run state lives on disk.</span>
+        </a>
+      </li>
+      <li>
+        <a href="operations.html">
+          <strong>Operations</strong>
+          <span>Install, own a run, invite peers, tune bandwidth and battery policy, checkpoint, resume and troubleshoot.</span>
+        </a>
+      </li>
+      <li>
+        <a href="pytorch.html">
+          <strong>PyTorch worker</strong>
+          <span>The compute plane: decoder-only transformer, LoRA, sparse int8 updates, the stdio bridge and real training.</span>
+        </a>
+      </li>
+      <li>
+        <a href="roadmap.html">
+          <strong>Roadmap</strong>
+          <span>What v0.1.0 implements and verifies, and what is explicitly not built yet — kept falsifiable.</span>
+        </a>
+      </li>
+  </ul>
+  <p class="doc-note">Prefer plain text? Every page exists as Markdown in
+  <code>docs/</code>; these pages are shipped as static HTML, so the deployed site needs no
+  build step.</p>
+</main>
+
+<footer class="doc-foot">
+  <div class="doc-foot-inner">
+    <p>P2P-AAI (AlphaAI) · MIT · rendered from <code>docs/</code></p>
+    <nav aria-label="Footer">
+      <a href="./">All docs</a>
+      <a href="../">Home</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,52 @@
+name: Feature request
+description: Propose a capability, a protocol change or a documentation improvement.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check `docs/ROADMAP.md` first: the project keeps an explicit list of what is not built yet, so
+        the idea may already be planned, and the reasoning there may answer the question.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What can you not do today, and who is blocked by it? Concrete use beats a general wish.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: How would it work? Note anything it changes on the wire, in a manifest or in the trust model.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What else could solve it, and why is this better?
+    validations:
+      required: false
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - Control plane / CLI
+        - Protocol (needs a version decision)
+        - Algorithm or aggregation
+        - PyTorch worker
+        - Checkpoints or resume
+        - Desktop shell
+        - Site or docs
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before filing
+      options:
+        - label: I read the roadmap and this is not already listed as planned or rejected.
+          required: true

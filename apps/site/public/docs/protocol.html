@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wire protocol v1 — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="Framing, handshake, AEAD frames, keys, invites and round messages — the frozen v1 contract between any two nodes." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../styles.css" />
+<link rel="stylesheet" href="../docs.css" />
+</head>
+<body class="doc-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="doc-head">
+  <div class="doc-head-inner">
+    <a class="doc-brand" href="../" aria-label="AlphaAI home">AlphaAI</a>
+    <nav class="doc-nav" aria-label="Documentation">
+      <a href="../">Home</a>
+      <a href="./">Docs</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="doc ">
+<h1>P2P-AAI (AlphaAI) wire protocol v1 (frozen at the rename)</h1>
+<p>This is the contract between any two P2P-AAI (AlphaAI) nodes. The magic, session labels and
+checkpoint format changed in the Weft → P2P-AAI rename (<code>weft/1</code> → <code>alphaai/1</code>), so a pre-rename
+node cannot handshake with this one; the version is frozen from here on. The TypeScript implementation in
+<code>packages/core/src</code> is normative; the Python worker never speaks this protocol (it uses the
+local stdio bridge, see <code>docs/PYTORCH.md</code>).</p>
+<h2 id="1-transport">1. Transport</h2>
+<ul>
+<li>Stream: TCP, default listen port <code>7755</code> (<code>node.listenPort</code>). The dashboard listens on
+<code>7756</code> on loopback and is <strong>not</strong> part of this protocol.</li>
+<li>No TLS. Authentication and encryption are provided by the handshake (§2). Run AlphaAI inside a
+tunnel only for traffic hiding, never as a substitute for authentication.</li>
+<li>Frame ceiling <code>MAX_FRAME = 64 MiB</code>, and a much smaller <code>HANDSHAKE_MAX</code> for the first two
+messages. The <code>params.bin</code> gate is <code>PARAMS_FILE_LIMIT = 64 MiB</code>; a larger model uses
+chunked snapshots (<code>SNAPSHOT_CHUNK = 8 MiB</code>, <code>MAX_SNAPSHOT_BYTES = 2 GiB</code>) and checkpoints.</li>
+<li>Every integer in every binary format is <strong>big-endian</strong>.</li>
+</ul>
+<h2 id="2-handshake-plaintext-then-keyed">2. Handshake (plaintext, then keyed)</h2>
+<p>Binary fields are base64 of 32 raw bytes. <code>eph</code> is an ephemeral X25519 key, <code>stat</code> the static
+X25519 key, <code>ed</code> the Ed25519 signing key, <code>nonce</code> at least 16 random bytes.</p>
+<ol>
+<li>Client → server (unsealed, kind 0):</li>
+</ol>
+<pre><code class="language-json">{&quot;t&quot;:&quot;hello&quot;,&quot;v&quot;:&quot;alphaai/1&quot;,&quot;eph&quot;:E_c,&quot;stat&quot;:S_c,&quot;ed&quot;:ed_c,&quot;nonce&quot;:N_c,&quot;purpose&quot;:&quot;join|peers|relay&quot;}
+</code></pre>
+<ol start="2">
+<li>Server → client (unsealed, kind 0):</li>
+</ol>
+<pre><code class="language-json">{&quot;t&quot;:&quot;hello_ack&quot;,&quot;v&quot;:&quot;alphaai/1&quot;,&quot;eph&quot;:E_s,&quot;stat&quot;:S_s,&quot;ed&quot;:ed_s,&quot;nonce&quot;:N_s,&quot;purpose&quot;:&quot;join|peers|relay&quot;}
+</code></pre>
+<ol start="3">
+<li>Both derive:</li>
+</ol>
+<pre><code>T       = &quot;alphaai/1&quot; ‖ E_c ‖ E_s ‖ S_c ‖ S_s ‖ ed_c ‖ ed_s ‖ N_c ‖ N_s       (raw bytes)
+shared  = X25519(eph_private_own, eph_public_peer)
+salt    = SHA-256(T)
+session = HKDF-SHA256(ikm = shared, salt, info = &quot;alphaai session v1&quot;, L = 32)
+c2s     = HKDF-SHA256(ikm = session, salt, info = &quot;alphaai c2s v1&quot;, L = 32)
+s2c     = HKDF-SHA256(ikm = session, salt, info = &quot;alphaai s2c v1&quot;, L = 32)
+peerNodeId = hex(SHA-256(ed_peer))
+</code></pre>
+<p>The client seals with <code>c2s</code> and opens with <code>s2c</code>; the server is the mirror image. Separate
+directional keys are what make reflection impossible — no direction byte is needed in the AAD.</p>
+<ol start="4">
+<li>Client → server (sealed):</li>
+</ol>
+<pre><code class="language-json">{&quot;t&quot;:&quot;auth&quot;,&quot;transcriptSig&quot;:&quot;&lt;b64 Ed25519(ed_c_priv, T)&gt;&quot;,&quot;nodeId&quot;:&quot;&lt;client node id&gt;&quot;,&quot;ts&quot;:1700000000000}
+</code></pre>
+<ol start="5">
+<li>Server → client (sealed):</li>
+</ol>
+<pre><code class="language-json">{&quot;t&quot;:&quot;auth_ok&quot;,&quot;transcriptSig&quot;:&quot;&lt;b64 Ed25519(ed_s_priv, T)&gt;&quot;,&quot;nodeId&quot;:&quot;&lt;server node id&gt;&quot;,&quot;ts&quot;:1700000000000}
+</code></pre>
+<p>The client verifies the server&#39;s signature against the expected <code>ed_s</code> — the pinned key for that
+node id, or the first key seen (trust on first use) — and refuses <code>unknown_peer</code> if a pinned key
+changed or the node is banned. The server performs the mirror check on the client. A refused
+handshake receives a sealed <code>{&quot;t&quot;:&quot;error&quot;,&quot;code&quot;:...,&quot;message&quot;:...}</code> (or an unsealed
+<code>bad_handshake</code> frame before keys exist) and the socket is closed.</p>
+<p>Handshake frames are always <strong>unsealed</strong> and always kind 0. A handshake payload starting with
+<code>0x02</code>, or a handshake in kind 1, is refused with <code>bad_handshake</code>.</p>
+<h2 id="3-framing-and-sealing">3. Framing and sealing</h2>
+<pre><code>frame  := u32BE(len) ‖ u8(kind) ‖ payload          (1 ≤ len ≤ MAX_FRAME)
+kind 0 := UTF-8 JSON (handshake, or a sealed payload starting 0x02)
+kind 1 := u32BE(headerLen) ‖ UTF-8 JSON header ‖ raw blob
+</code></pre>
+<p>Sealed payload:</p>
+<pre><code>payload := 0x02 ‖ nonce[12] ‖ ciphertext ‖ tag[16]         (at least 30 bytes)
+nonce   := u32BE(seq) ‖ salt[8]                              (one random salt per direction)
+AAD     := u32BE(seq) ‖ u8(kind)                             (5 bytes)
+</code></pre>
+<p><code>seq</code> starts at 0 and increases by exactly one for every sealed frame in a direction. A receiver
+rejects any frame whose <code>seq</code> is not strictly greater than the last accepted one (<code>replay</code>), any
+frame whose GCM tag does not verify (<code>bad_frame</code>), and any frame shorter than the minimum. A
+malformed length prefix, an unknown <code>kind</code>, or a blob body whose declared header length is
+inconsistent is also <code>bad_frame</code>. In kind 1 the header is the message; the raw blob is the payload
+named by the header.</p>
+<h2 id="4-trust-store-and-pinning">4. Trust store and pinning</h2>
+<p><code>~/.alphaai/trust.json</code> maps <code>nodeId → {ed, x, firstSeen, lastSeen, runs, banned, strikes}</code>.</p>
+<ul>
+<li>First contact with an unknown <code>nodeId</code> records the key (trust on first use). A later connection
+that presents a different key for the same <code>nodeId</code> is refused (<code>unknown_peer</code>).</li>
+<li>A run manifest pins <code>nodeId → ed</code> for its peer set. While pinned, an unknown or changed key is
+refused even on first contact.</li>
+</ul>
+<h2 id="5-messages">5. Messages</h2>
+<p>Every message is a JSON object with a <code>t</code> field. <code>header</code> fields listed as <em>blob</em> arrive as
+<code>sendBlob</code>/<code>onBlob</code> (kind 1) instead of plain JSON.</p>
+<h3 id="5-1-peer-coordinator">5.1 Peer → coordinator</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th><code>t</code></th>
+<th>fields</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>join</code></td>
+<td><code>runId</code>, <code>invite</code>, <code>peerName</code>, <code>specHash</code> (empty from a joining peer: the run pins its <code>spec</code> in <code>join_ok</code>; a non-empty hash must match the run&#39;s), <code>datasetHashes:string[]</code>, <code>caps:{cpu:number, gpu?:string, ramMB:number}</code>, <code>nonce</code> (b64 of 16 random bytes)</td>
+</tr>
+<tr>
+<td><code>heartbeat</code></td>
+<td><code>round</code>, <code>progress</code>, `loader:&quot;worker&quot;</td>
+</tr>
+<tr>
+<td><code>peers_request</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>params_request</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>resync</code></td>
+<td><code>reason</code></td>
+</tr>
+<tr>
+<td><code>update</code> (blob)</td>
+<td><code>round</code>, <code>baseVersion</code>, <code>peerIndex</code>, <code>numel</code>, <code>k</code>, <code>format:&quot;sparse-int8-topk-v1&quot;</code>, <code>stats:{loss, tokens, samples, steps, timeMs, checksum}</code></td>
+</tr>
+<tr>
+<td><code>eval_report</code></td>
+<td><code>loss</code>, <code>samples</code></td>
+</tr>
+<tr>
+<td><code>spotcheck_result</code></td>
+<td><code>challenge</code>, <code>report:{checksum, norm, gradient?}</code>, <code>norm</code></td>
+</tr>
+<tr>
+<td><code>shard_get</code></td>
+<td><code>hash</code></td>
+</tr>
+<tr>
+<td><code>bye</code></td>
+<td><code>reason</code></td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td><code>code</code>, <code>message</code>, <code>fatal</code></td>
+</tr>
+</tbody></table></div>
+<h3 id="5-2-coordinator-peer">5.2 Coordinator → peer</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th><code>t</code></th>
+<th>fields</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>join_ok</code> (+ snapshot blob)</td>
+<td><code>runId</code>, <code>peerIndex</code>, <code>config</code>, <code>round</code>, <code>paramsVersion</code>, <code>paramsHash</code>, <code>peers:[{nodeId, index, name, reputation}]</code>, <code>shard:{start,end}</code>, <code>corpusBytes</code>, <code>spec</code></td>
+</tr>
+<tr>
+<td><code>join_err</code></td>
+<td><code>code</code>, <code>message</code></td>
+</tr>
+<tr>
+<td><code>params_snapshot</code> (blob)</td>
+<td><code>format:&quot;fp32&quot;</code>, <code>version</code>, <code>numel</code>, <code>tensors:[{name, shape, offset, bytes}]</code>, <code>paramsHash</code></td>
+</tr>
+<tr>
+<td><code>params_snapshot_start</code></td>
+<td><code>format:&quot;fp32&quot;</code>, <code>version</code>, <code>numel</code>, <code>tensors:[{name, shape, offset, bytes}]</code>, <code>bytes</code>, <code>chunkBytes</code>, <code>paramsHash</code></td>
+</tr>
+<tr>
+<td><code>params_snapshot_chunk</code> (blob)</td>
+<td><code>index</code>, <code>offset</code>, <code>bytes</code></td>
+</tr>
+<tr>
+<td><code>round_start</code></td>
+<td><code>round</code>, <code>baseVersion</code>, <code>paramsHash</code>, <code>deadlineMs</code>, <code>seed</code>, <code>config</code></td>
+</tr>
+</tbody></table></div>
+<p>A snapshot larger than <code>MAX_FRAME</code> is sent as one <code>params_snapshot_start</code> followed by
+<code>params_snapshot_chunk</code> blobs of at most 8 MiB each. The peer checks every index, offset and
+length against the declared <code>bytes</code>, fills one buffer, and adopts it only after it hashes to
+<code>paramsHash</code> — a chunked snapshot is byte-for-byte the same fp32 snapshot, so a model larger
+than one frame joins without raising the frame ceiling.</p>
+<p>A joining peer adopts the run&#39;s <code>spec</code> from <code>join_ok</code>. A reference peer rebuilds its model from
+that spec before it decodes the snapshot (any context length the run pinned works, not just the
+placeholder&#39;s); a PyTorch worker already built the run&#39;s model and pins the spec for its snapshot
+and update decoding.
+| <code>round_result</code> (blob, absent when no update was accepted) | <code>round</code>, <code>version</code>, <code>paramsHash</code>, <code>accepted:[peerIndex]</code>, <code>rejected:[{index, reason}]</code>, <code>stats:{medianLoss, updates, broadcast}</code>, <code>format</code>, <code>numel</code>, <code>k</code> |
+| <code>heartbeat_ok</code> | <code>round</code>, <code>state</code> |
+| <code>peers_list</code> | <code>peers:[{nodeId, index, name, reputation}]</code> |
+| <code>eval_request</code> | <code>version</code>, <code>seed</code>, <code>round</code>, <code>maxSamples</code> |
+| <code>spotcheck_request</code> | <code>challenge</code> |
+| <code>checkpoint_announce</code> | <code>runId</code>, <code>version</code>, <code>manifest</code>, <code>shards:[{hash, size}]</code> |
+| <code>shard_data</code> (blob) | <code>hash</code>, <code>version</code> |
+| <code>bye</code> | <code>reason</code> |
+| <code>error</code> | <code>code</code>, <code>message</code>, <code>fatal</code> |</p>
+<p>An unsolicited kind 1 blob, or a header whose <code>t</code> does not match the expected blob type, is
+dropped (or answered with a non-fatal <code>error</code>).</p>
+<p>The assigned <code>shard</code> in <code>join_ok</code> is the peer&#39;s byte range <code>[start, end)</code> of the corpus for this
+round. Shards are recomputed when the active peer set changes, and the coordinator sends the peer a
+new <code>round_start</code> whose <code>config</code> carries the range for the reference trainer.</p>
+<h2 id="6-sparse-pseudogradient-format-sparse-int8-topk-v1">6. Sparse pseudogradient format (<code>sparse-int8-topk-v1</code>)</h2>
+<p>All big-endian:</p>
+<pre><code>per tensor, in canonical spec order:
+    u32BE(count)                 0 ≤ count ≤ tensor size
+    u32BE  indices[count]        strictly increasing, &lt; tensor size
+    i8     values[count]         int8, dequantized as value * scale
+    f32BE  scale                 Math.fround(max(1e-12, maxAbs(kept) / 127))
+</code></pre>
+<ul>
+<li><code>numel</code> in the header is the model&#39;s total element count; a receiver checks coverage.</li>
+<li>Ties at the top-k threshold are taken in canonical index order until <code>k</code> is reached; an
+all-zero tensor sends one zero-valued index or none.</li>
+<li>A receiver rejects <code>count &gt; size</code>, out-of-range or non-increasing indices, non-finite or negative
+scale, and trailing bytes.</li>
+<li>Error feedback: the sender keeps <code>residual = delta − decoded(delta)</code> and adds it to the next
+round&#39;s pseudogradient before sparsifying, so dropped coordinates are delayed, not lost.</li>
+</ul>
+<h2 id="7-canonical-parameter-hash">7. Canonical parameter hash</h2>
+<pre><code>paramsHash = hex(SHA-256(
+  SHA-256(utf8(String(params.length))) ‖
+  for each tensor in canonical order:
+      SHA-256(utf8(`${name}|${shape.join(&quot;x&quot;)}|${data.length}`)) ‖
+      int8 bytes of q, where scale = max(1e-12, maxAbs/127), q[i] = clamp(round(data[i]/scale), ±127)
+))
+</code></pre>
+<p>Two nodes agree on parameters iff this hash matches. Snapshots sent to a joining peer use the
+lossless fp32 form, in one frame or in chunks; checkpoints use the canonical int8 form.</p>
+<h2 id="8-round-lifecycle">8. Round lifecycle</h2>
+<ol>
+<li>The coordinator opens round <code>r</code> with <code>θ_r</code>, <code>paramsHash_r</code>, a seed and a deadline, and sends
+<code>round_start</code> to every active peer.</li>
+<li>Each peer runs <code>innerSteps</code> local optimizer steps from <code>θ_r</code> on its own shard and sends
+<code>update</code> with the pseudogradient <strong><code>Δ = θ_start − θ_local</code></strong> (the coordinator <em>subtracts</em> it),
+top-k sparsified, int8 quantized, with error feedback.</li>
+<li>At the deadline (or when every active peer has submitted — the quorum decides whether the round
+may step, never whether it closes early), the coordinator:<ul>
+<li>rejects updates with a wrong <code>round</code>/<code>baseVersion</code> (<code>round_closed</code>), wrong <code>numel</code>/layout,
+non-finite or oversized data (<code>quota</code>/<code>bad_frame</code>) and counts a strike;</li>
+<li>computes a robust mean (sample-weighted, cosine-outlier rejected, norm z-clamped);</li>
+<li>applies the Nesterov outer step <code>v = μv + g</code>, <code>θ ← θ − η(g + μv)</code>;</li>
+<li>recomputes <code>paramsHash</code>, and broadcasts <code>round_result</code> with the outer step
+<code>U = θ_{r+1} − θ_r</code> as a sparse delta;</li>
+<li>updates reputation, the contribution ledger and the checkpoint schedule.</li>
+</ul>
+</li>
+<li>A peer with no worker applies <code>θ_r + U</code> and checks the resulting <code>paramsHash</code>; a mismatch is a
+<code>resync</code> request. A peer <strong>with</strong> a worker hands <code>U</code> to the worker (<code>apply_delta</code>), which applies
+it to its round-start weights, and the peer compares the worker&#39;s <code>paramsHash</code> instead.</li>
+<li>If no update is accepted, the coordinator still broadcasts a <code>round_result</code> with <code>accepted: []</code>
+and no blob, and the version does not change.</li>
+</ol>
+<h2 id="9-reconnection">9. Reconnection</h2>
+<p>Peers reconnect with exponential backoff (1 s doubling, capped at 60 s) and re-run the handshake. A
+peer that missed round boundaries asks for <code>params_snapshot</code> (or asks the worker for a snapshot) and
+resyncs; a chunked snapshot restarts from the beginning, so a partial transfer is never adopted.
+A <strong>permanent</strong> refusal (<code>join_err</code>, a pinned key mismatch, a ban) is not retried: the peer
+reports it and stops attempting, instead of hammering the coordinator with a token that cannot work.
+A peer may lag at most <code>staleness</code> rounds before it must retrain from the current parameters.</p>
+<h2 id="10-error-codes">10. Error codes</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th>code</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>bad_handshake</code></td>
+<td>version, frame kind, key or transcript signature failure</td>
+</tr>
+<tr>
+<td><code>bad_invite</code></td>
+<td>the run id does not match, or the invite token is malformed, expired or wrong</td>
+</tr>
+<tr>
+<td><code>unknown_peer</code></td>
+<td>banned for this run, or the pinned identity key changed</td>
+</tr>
+<tr>
+<td><code>spec_mismatch</code></td>
+<td>the model description does not match the run&#39;s spec</td>
+</tr>
+<tr>
+<td><code>dataset_mismatch</code></td>
+<td>the corpus is not the one this run pins</td>
+</tr>
+<tr>
+<td><code>replay</code></td>
+<td>a sealed frame&#39;s sequence number did not advance</td>
+</tr>
+<tr>
+<td><code>bad_frame</code></td>
+<td>framing, length, JSON, blob or authentication failure</td>
+</tr>
+<tr>
+<td><code>round_closed</code></td>
+<td>an update or spot-check answer arrived after its round closed</td>
+</tr>
+<tr>
+<td><code>quota</code></td>
+<td>the update exceeded <code>maxUpdateBytes</code></td>
+</tr>
+<tr>
+<td><code>internal</code></td>
+<td>an unexpected handler failure (the connection may stay open)</td>
+</tr>
+</tbody></table></div>
+<h2 id="11-deliberately-not-in-v1">11. Deliberately not in v1</h2>
+<p>WebRTC/hole punching, remote checkpoint storage, hierarchical aggregation, a trained BPE tokenizer
+in the manifest, and spot-check replay for PyTorch workers. Each is listed in <code>docs/ROADMAP.md</code>.</p>
+
+</main>
+
+<footer class="doc-foot">
+  <div class="doc-foot-inner">
+    <p>P2P-AAI (AlphaAI) · MIT · rendered from <code>docs/</code></p>
+    <nav aria-label="Footer">
+      <a href="./">All docs</a>
+      <a href="../">Home</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

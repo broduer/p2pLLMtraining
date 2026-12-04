@@ -1,0 +1,157 @@
+name: ci
+
+# Runs on every merge candidate, not only on tags: typecheck, the control-plane
+# suite, the Python/TypeScript hash crosscheck, the real PyTorch worker suite,
+# and the static-site checks. Packaging lives in desktop.yml.
+#
+# `bun run test:all` includes worker.test.ts, which boots three real Python
+# workers and therefore needs torch; it runs in the `pytorch` job, while
+# `control-plane` stays fast and needs only Node.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  control-plane:
+    name: control plane (typecheck, unit, integration, resume)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dev tooling
+        run: bun install
+
+      - name: Type check
+        run: bun run typecheck
+
+      - name: Unit, integration and desktop preference tests
+        run: bun run test
+
+      - name: Crash and resume
+        run: bun run test:resume
+
+      - name: Build the publishable package
+        run: bun run build:core
+
+      - name: Package contents
+        working-directory: packages/core
+        run: npm pack --dry-run
+
+  crosscheck:
+    name: Python/TypeScript hash parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # tools/crosscheck.py imports numpy only (alphaai_pytorch.sparse has no
+      # torch dependency), so this job does not install torch.
+      - name: Install the crosscheck dependency
+        run: python -m pip install --disable-pip-version-check numpy
+
+      - name: Python writes the canonical tensors
+        env:
+          PYTHONPATH: packages/pytorch
+        run: python packages/pytorch/alphaai_pytorch/tools/crosscheck.py write .crosscheck.json
+
+      - name: TypeScript must rebuild the same hash
+        run: node packages/core/test/crosscheck.ts .crosscheck.json
+
+  pytorch:
+    name: PyTorch worker (selftest, pytest, bridge, 3-worker run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The package scripts are run through bun, so the runner needs it even
+      # though this job installs no JavaScript dependencies.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: packages/pytorch/requirements.txt
+
+      # CPU wheels only: the runner has no GPU, and the CUDA wheel is gigabytes.
+      - name: Install CPU torch, numpy and pytest
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install --disable-pip-version-check "numpy>=1.26" pytest
+
+      - name: Worker selftest
+        run: bun run test:python
+
+      - name: Python unit tests
+        run: bun run test:pytest
+
+      - name: Stdio bridge end to end
+        run: bun run test:bridge
+
+      - name: Three Python workers through a real run
+        run: bun run test:worker
+
+  site:
+    name: static site checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install docs tooling
+        run: bun install
+
+      # The rendered docs are committed; rebuild them and fail if the source
+      # and the deployed pages have drifted apart. `git status` (not `git diff`)
+      # is required: the generated pages would otherwise be untracked and pass.
+      - name: Rebuild documentation and fail on drift
+        run: |
+          bun run docs:build
+          if [ -n "$(git status --porcelain -- apps/site/public/docs)" ]; then
+            git status --porcelain -- apps/site/public/docs
+            echo "::error::Rendered docs are stale. Run 'bun run docs:build' and commit apps/site/public/docs."
+            exit 1
+          fi
+
+      - name: Protocol pairs, compact widths and required assets
+        run: node tools/check-site.mjs

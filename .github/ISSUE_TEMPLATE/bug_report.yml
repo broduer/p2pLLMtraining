@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in the control plane, worker, desktop shell or site does not behave as documented.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not paste private keys, invite tokens, run secrets or your corpus into an issue.
+        For a security problem, use the private advisory link on the previous page instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you run, and what did it do?
+      placeholder: |
+        Command:
+        Observed:
+        Expected:
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest sequence that shows the problem. Include the run configuration if it matters.
+      placeholder: |
+        1. bun run alphaai run create --data corpus.txt ...
+        2. bun run alphaai run join <runId> --host ... --invite ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Environment
+      description: Output of `node packages/core/src/cli.ts doctor`, plus Node/Bun and OS versions.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant JSON log lines (redact tokens, node ids if you prefer, and paths).
+      render: text
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Control plane / CLI
+        - Protocol or crypto
+        - DiLoCo rounds or aggregation
+        - PyTorch worker
+        - Checkpoints or resume
+        - Dashboard / API
+        - Desktop shell
+        - Site or docs
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before filing
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed secrets, tokens and private data from what I pasted.
+          required: true

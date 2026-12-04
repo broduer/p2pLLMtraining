@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PyTorch worker — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="The compute plane: decoder-only transformer, LoRA, sparse int8 updates, the stdio bridge and real training." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../styles.css" />
+<link rel="stylesheet" href="../docs.css" />
+</head>
+<body class="doc-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="doc-head">
+  <div class="doc-head-inner">
+    <a class="doc-brand" href="../" aria-label="AlphaAI home">AlphaAI</a>
+    <nav class="doc-nav" aria-label="Documentation">
+      <a href="../">Home</a>
+      <a href="./">Docs</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="doc ">
+<h1>PyTorch worker</h1>
+<p>The compute plane. <code>alphaai</code> (TypeScript) owns the network, the crypto and the round schedule; the
+Python worker owns tensors. They speak one JSON object per line over the worker&#39;s stdin/stdout, on
+the same machine only.</p>
+<pre><code>alphaai run create --data corpus.txt --worker &quot;python -m alphaai_pytorch.cli --model llm-124m&quot;
+        │
+        └─ spawn ──▶ python worker ──▶ torch (CPU or CUDA)
+              ◀── ready / update / applied / eval_result / log
+              ──▶ load_params / round_start / apply_delta / eval
+</code></pre>
+<p>No network, no ports, no crypto in Python: everything security-relevant stays in one audited place
+(<code>packages/core</code>), which is why the worker never reimplements the AlphaAI handshake.</p>
+<h2 id="install">Install</h2>
+<pre><code class="language-bash">python -m venv .venv &amp;&amp; . .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r packages/pytorch/requirements.txt
+python -m alphaai_pytorch.cli --describe             # resolved model spec as JSON (works without torch)
+python -m alphaai_pytorch.selftest                   # tiny model, no downloads
+</code></pre>
+<p>CPU-only torch:</p>
+<pre><code class="language-bash">pip install --index-url https://download.pytorch.org/whl/cpu -r packages/pytorch/requirements.txt
+</code></pre>
+<p><code>alphaai_pytorch.config</code> and <code>--describe</code> import nothing from torch on purpose, so a coordinator can
+inspect a worker&#39;s spec on a machine without PyTorch installed.</p>
+<h2 id="model">Model</h2>
+<p>Decoder-only transformer, pre-norm:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th>block</th>
+<th>detail</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>embeddings</td>
+<td>token embedding, tied with the output head (<code>--not-tied</code> disables)</td>
+</tr>
+<tr>
+<td>norm</td>
+<td>RMSNorm, no bias</td>
+</tr>
+<tr>
+<td>attention</td>
+<td>causal self-attention with RoPE (base 10 000)</td>
+</tr>
+<tr>
+<td>MLP</td>
+<td>SwiGLU (<code>silu(gate) * up</code>), hidden ≈ 8/3 · d_model</td>
+</tr>
+<tr>
+<td>output</td>
+<td>linear back to vocab, logits shifted to predict the next token</td>
+</tr>
+<tr>
+<td>adapters</td>
+<td>optional LoRA on q/k/v/o and gate/up/down (<code>--lora rank</code>) — only adapters are trained</td>
+</tr>
+</tbody></table></div>
+<p>Presets (<code>--model</code>): <code>llm-33m</code>, <code>llm-124m</code>, <code>llm-350m</code>, <code>llm-1b</code> (<code>config.py</code>). Every preset can be
+overridden by <code>--layers</code>, <code>--d-model</code>, <code>--heads</code>, <code>--vocab</code>, <code>--seq-len</code>.</p>
+<h2 id="training-with-diloco">Training with DiLoCo</h2>
+<ul>
+<li>Inner loop: AdamW (default) or SGD, <code>innerSteps</code> steps on batches sampled deterministically from
+the worker&#39;s <strong>byte range</strong> of the corpus (<code>seed</code>, round, rank — the same <code>seed</code> every peer gets in
+<code>round_start</code>). Gradient clipping, optional accumulation, OOM retry with a smaller micro-batch.</li>
+<li>Pseudogradient: <code>Δ = θ_start − θ_local</code> (the coordinator <em>subtracts</em> the robust mean).</li>
+<li>Sparsification: top-|Δ| coordinates to <code>topK · numel</code>, int8 with a per-tensor scale, and <strong>error
+feedback</strong>: coordinates dropped this round are added to the next round&#39;s pseudogradient.</li>
+<li>The wire layout is §6 of <code>docs/PROTOCOL.md</code>, big-endian, and is implemented twice — <code>sparse.py</code>
+and <code>compression.ts</code> — with <code>tools/crosscheck.py</code> proving both produce the same canonical hash
+(<code>bun run crosscheck</code>).</li>
+<li>Applying the round: the daemon sends <code>apply_delta</code> with the outer step <code>U = θ_{r+1} − θ_r</code> and the
+expected hash. The worker computes <strong><code>θ_start + U</code></strong> (never <code>θ_local + U</code>; the local weights are
+only evidence of the pseudogradient) and returns its canonical <code>paramsHash</code> as <code>applied</code>.</li>
+<li>Checkpoints: <code>torch.save</code> of model + optimizer + round + RNG state, written to the run&#39;s
+checkpoint directory; the daemon shards, signs and distributes it.</li>
+</ul>
+<h2 id="bridge-protocol-stdio-one-json-object-per-line">Bridge protocol (stdio, one JSON object per line)</h2>
+<p>Every request carries an <code>id</code>; every reply echoes it, so a slow round can never be mistaken for
+another. Logs go to <strong>stderr</strong>, never stdout.</p>
+<p>Daemon → worker:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th><code>t</code></th>
+<th>fields</th>
+<th>reply</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>load_params</code></td>
+<td><code>version</code>, <code>numel</code>, <code>tensors:[{name, shape, offset, bytes}]</code>, <code>payload</code> (b64 fp32)</td>
+<td><code>loaded {paramsHash, version}</code></td>
+</tr>
+<tr>
+<td><code>round_start</code></td>
+<td><code>round</code>, <code>seed</code>, <code>rank</code>, <code>shard:{start,end}</code>, <code>seqLen</code>, <code>innerSteps</code>, <code>batchSize</code>, <code>lrInner</code>, <code>pseudogradient:{topK, format}</code></td>
+<td><code>update {round, payload (b64 sparse blob), k, stats:{loss, tokens, samples, steps, timeMs, checksum}, paramsHash}</code></td>
+</tr>
+<tr>
+<td><code>apply_delta</code></td>
+<td><code>version</code>, <code>format</code>, <code>payload</code> (b64 sparse blob), <code>expectHash</code></td>
+<td><code>applied {paramsHash, version}</code></td>
+</tr>
+<tr>
+<td><code>eval</code></td>
+<td><code>seed</code>, <code>version</code>, <code>shard:{start,end}</code>, <code>seqLen</code>, <code>batchSize</code>, <code>maxBatches</code></td>
+<td><code>eval_result {loss, samples, tokens}</code></td>
+</tr>
+</tbody></table></div>
+<p>Worker → daemon, unsolicited:</p>
+<pre><code class="language-json">{&quot;t&quot;:&quot;ready&quot;,&quot;arch&quot;:&quot;transformer/…&quot;,&quot;seed&quot;:&quot;…&quot;,&quot;numel&quot;:123551232,&quot;tensors&quot;:[…],
+ &quot;paramsHash&quot;:&quot;…&quot;,&quot;payload&quot;:&quot;&lt;b64 fp32&gt;&quot;,&quot;device&quot;:&quot;cuda:0&quot;,&quot;dtype&quot;:&quot;bf16&quot;,&quot;model&quot;:{…}}
+{&quot;t&quot;:&quot;heartbeat&quot;,&quot;round&quot;:7,&quot;progress&quot;:0.5,&quot;loss&quot;:3.5}
+{&quot;t&quot;:&quot;log&quot;,&quot;level&quot;:&quot;info&quot;,&quot;message&quot;:&quot;…&quot;}
+{&quot;t&quot;:&quot;error&quot;,&quot;message&quot;:&quot;…&quot;,&quot;fatal&quot;:false}
+</code></pre>
+<p>On restart the bridge emits <code>{&quot;t&quot;:&quot;ready&quot;,&quot;t&quot;:&quot;restarted&quot;, &quot;pid&quot;: …}</code>-style readiness (see
+<code>bridge.ts</code>) and the daemon reloads parameters before the next round. <code>bridge.ts</code> restarts a crashed
+worker with backoff (up to 60 s) and fails any in-flight request with a clear error, so a worker crash
+skips a round instead of killing the run.</p>
+<h2 id="data">Data</h2>
+<p>The coordinator shards the corpus by byte range. The worker reads <code>[start, end)</code> (UTF-8 boundaries
+aligned, partial code points dropped), tokenizes byte-level, and batches deterministically: seed the
+sampler from <code>seed</code> + round + rank, so the swarm&#39;s coverage is reproducible and spot-checks compare.
+The run pins the corpus SHA-256, so a peer pointing at a different file is refused
+(<code>dataset_mismatch</code>) instead of training on the wrong data.</p>
+<h2 id="safety-valves">Safety valves</h2>
+<ul>
+<li>CUDA OOM: catch <code>torch.cuda.OutOfMemoryError</code>, halve the micro-batch, retry once, then report a
+non-fatal <code>error</code> so the round is skipped.</li>
+<li>Non-finite loss or gradient: abort the round and report it, rather than admit a NaN into weights.</li>
+<li>Determinism: seed torch, CUDA and numpy per round; keep the pseudogradient computation in fp32.</li>
+<li>A worker peer cannot answer a spot-check replay (its optimizer state is not replayed by the daemon);
+the peer says so (<code>round_closed</code>) instead of pretending.</li>
+</ul>
+<h2 id="presets">Presets</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th>preset</th>
+<th>params (approx)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>llm-33m</code></td>
+<td>33M</td>
+</tr>
+<tr>
+<td><code>llm-124m</code></td>
+<td>123.5M</td>
+</tr>
+<tr>
+<td><code>llm-350m</code></td>
+<td>350M</td>
+</tr>
+<tr>
+<td><code>llm-1b</code></td>
+<td>1B</td>
+</tr>
+</tbody></table></div>
+<p>Run <code>python -m alphaai_pytorch.cli --describe</code> for the exact counts of the resolved spec.</p>
+<h2 id="checks">Checks</h2>
+<pre><code class="language-bash">python -m alphaai_pytorch.selftest                       # 12 checks, tiny model on CPU
+python -m pytest packages/pytorch/tests -q             # if pytest is installed
+python packages/pytorch/tools/bridge_e2e.py            # spawns the worker as the daemon does
+bun run test:python                                   # AlphaAI&#39;s wrapper for the selftest
+bun run test:pytest                                   # AlphaAI&#39;s wrapper for the pytest suite
+bun run test:bridge                                   # AlphaAI&#39;s wrapper for the stdio bridge e2e
+bun run crosscheck                                    # Python and TypeScript, same params hash
+</code></pre>
+
+</main>
+
+<footer class="doc-foot">
+  <div class="doc-foot-inner">
+    <p>P2P-AAI (AlphaAI) · MIT · rendered from <code>docs/</code></p>
+    <nav aria-label="Footer">
+      <a href="./">All docs</a>
+      <a href="../">Home</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

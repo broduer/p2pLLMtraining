@@ -3,7 +3,7 @@
 ## 1. Install from source
 
 ```bash
-git clone <this repo> && cd <the repository directory>
+git clone https://github.com/broduer/p2pLLMtraining.git && cd p2pLLMtraining
 bun install                       # typescript + @types/node, dev only
 node packages/core/src/cli.ts doctor
 ```

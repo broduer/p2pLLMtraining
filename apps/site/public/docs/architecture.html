@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Architecture — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="The control plane and the compute plane, module by module, and exactly where run state lives on disk." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../styles.css" />
+<link rel="stylesheet" href="../docs.css" />
+</head>
+<body class="doc-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="doc-head">
+  <div class="doc-head-inner">
+    <a class="doc-brand" href="../" aria-label="AlphaAI home">AlphaAI</a>
+    <nav class="doc-nav" aria-label="Documentation">
+      <a href="../">Home</a>
+      <a href="./">Docs</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="doc ">
+<h1>Architecture</h1>
+<h2 id="planes">Planes</h2>
+<pre><code>┌───────────────────────────── packages/pytorch (compute plane) ──────────────────────────────┐
+│  real transformer, AdamW inner steps, LoRA, pseudogradient, top-k int8 sparsification       │
+└───────────────────────────────────▲─────────────────────────────────────────────────────────┘
+                                    │  one JSON object per line over stdio (local only)
+┌───────────────────────────── packages/core (control plane) ─────────────────────────────────┐
+│  identity · handshake · AEAD frames · discovery · coordinator · peer · checkpoints · HTTP   │
+└───────────────────────────────────▲─────────────────────────────────────────────────────────┘
+                                    │  TCP + AlphaAI handshake, one node per machine
+                          ┌─────────┴──────────────────────────────────────────┐
+                apps/desktop (Electron shell, tray, autostart, installers)
+</code></pre>
+<p><strong>Why the split.</strong> Networking is a security problem: handshakes, pinned keys, replay windows, DoS
+limits. Tensors are a numerical problem. Keeping them apart means one audited implementation of each,
+and a volunteer&#39;s GPU can crash without taking the swarm down: the daemon restarts the worker with
+backoff and skips the round.</p>
+<h2 id="components-packages-core-src">Components (<code>packages/core/src</code>)</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th>file</th>
+<th>responsibility</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>index.ts</code></td>
+<td>the public API (<code>Daemon</code>, config, protocol, crypto, params exports)</td>
+</tr>
+<tr>
+<td><code>index-internal.ts</code></td>
+<td>internal re-exports used by the coordinator/peer modules</td>
+</tr>
+<tr>
+<td><code>config.ts</code></td>
+<td><code>Config = {node, run}</code>, defaults, merging, env overrides, validation</td>
+</tr>
+<tr>
+<td><code>util.ts</code></td>
+<td>atomic files, hashing, encodings, seeded <code>Rng</code>, formatting, JSON-lines <code>Logger</code></td>
+</tr>
+<tr>
+<td><code>crypto.ts</code></td>
+<td>identity (Ed25519 + X25519), <code>nodeId</code>, session keys, invite tokens, PoW, trust store</td>
+</tr>
+<tr>
+<td><code>protocol.ts</code></td>
+<td>frame codec, <code>SecureChannel</code> (AEAD, sequence windows), handshake transcript</td>
+</tr>
+<tr>
+<td><code>net.ts</code></td>
+<td>listeners, outbound connect, handshake driver, connection lifecycle, limiter</td>
+</tr>
+<tr>
+<td><code>params.ts</code></td>
+<td>params containers, canonical int8 hash, quantized/floating snapshots, vector ops</td>
+</tr>
+<tr>
+<td><code>compression.ts</code></td>
+<td>top-k selection, int8 quantization, error feedback, sparse codec</td>
+</tr>
+<tr>
+<td><code>dataset.ts</code></td>
+<td>corpus loading, byte-range shards, UTF-8 alignment, deterministic sampler</td>
+</tr>
+<tr>
+<td><code>reference-model.ts</code></td>
+<td>char-level MLP LM with manual backward (executable spec for the trainer)</td>
+</tr>
+<tr>
+<td><code>trainer.ts</code></td>
+<td>inner loop (AdamW/SGD), pseudogradient, sparsify, replay for spot-checks</td>
+</tr>
+<tr>
+<td><code>aggregation.ts</code></td>
+<td>robust sample-weighted mean, cosine outliers, norm z-clamp, renormalisation</td>
+</tr>
+<tr>
+<td><code>verification.ts</code></td>
+<td>audit seed, deterministic spot-check choice, verdict (checksum or cosine)</td>
+</tr>
+<tr>
+<td><code>reputation.ts</code></td>
+<td>agreement EMA, strikes, <code>BAN_STRIKES = 3</code>, persistence</td>
+</tr>
+<tr>
+<td><code>checkpoint.ts</code></td>
+<td>sharded content-addressed checkpoints, signed manifests, verify, resume</td>
+</tr>
+<tr>
+<td><code>scheduler.ts</code></td>
+<td>bandwidth, CPU/memory caps, idle-only, battery pause</td>
+</tr>
+<tr>
+<td><code>telemetry.ts</code></td>
+<td>metrics, round history, contribution ledger, event fan-out</td>
+</tr>
+<tr>
+<td><code>run-types.ts</code></td>
+<td>persisted run/peer state shapes</td>
+</tr>
+<tr>
+<td><code>store.ts</code></td>
+<td>crash-safe state: <code>~/.alphaai/runs/…</code> and <code>~/.alphaai/peers/…</code></td>
+</tr>
+<tr>
+<td><code>daemon.ts</code></td>
+<td>one process: identity, trust, optional worker, run ownership or membership</td>
+</tr>
+<tr>
+<td><code>daemon-model.ts</code></td>
+<td>parameter containers and losses shared by daemon paths</td>
+</tr>
+<tr>
+<td><code>coordinator.ts</code></td>
+<td>run owner: admission, shards, rounds, aggregation, consensus, checkpoints</td>
+</tr>
+<tr>
+<td><code>peer.ts</code></td>
+<td>member: join, snapshot, rounds, apply, heartbeats, resync, hosting shards</td>
+</tr>
+<tr>
+<td><code>bridge.ts</code></td>
+<td>Python worker bridge: spawn, JSON framing, request ids, restart</td>
+</tr>
+<tr>
+<td><code>server.ts</code></td>
+<td>loopback dashboard + API, bearer token, SSE, origin checks</td>
+</tr>
+<tr>
+<td><code>cli.ts</code></td>
+<td><code>id</code>, <code>doctor</code>, <code>config</code>, <code>node start</code>, <code>run create/join/resume/list/status/invite</code>, <code>checkpoint list</code></td>
+</tr>
+</tbody></table></div>
+<h2 id="data-model">Data model</h2>
+<pre><code class="language-ts">type TensorData = { name: string; shape: number[]; data: Float32Array };
+type Params = TensorData[];                 // canonical order = spec order
+type ModelSpec = { arch: string; tensors: {name, shape}[]; numel: number };
+
+type RunConfig = {
+  innerSteps: number; lrInner: number; innerDecay: number;
+  batchSize: number; seqLen: number;
+  innerOptimizer: &quot;adamw&quot; | &quot;sgd&quot;; beta1; beta2; eps; weightDecay; gradClip;
+  outerLr: number; outerMomentum: number;
+  topK: number;            // fraction of coordinates sent
+  staleness: number;       // rounds a peer may lag
+  quorumPct: number;       // fraction required before an outer step
+  roundTimeoutMs: number;
+  checkpointEvery: number; evalEvery: number;
+  maxUpdateBytes: number;
+  verification: { spotCheckPct; cosineThreshold; maxAbsMultiplier; normZClamp; redundantShards; powBits };
+};
+
+type NodeConfig = {
+  name; bindHost; listenPort; uiPort; maxConns; maxConnsPerIp;
+  handshakeTimeoutMs; heartbeatIntervalMs; bandwidthKbps;
+  workerCommand; restartWorker; pauseOnBattery; onlyIdle;
+  cpuThreads; maxMemoryMB; logLevel; seeds; powBits;
+};
+</code></pre>
+<h2 id="state-on-disk">State on disk</h2>
+<pre><code>~/.alphaai/identity.json                 Ed25519 + X25519 keys, nodeId (0600)
+~/.alphaai/trust.json                    TOFU trust store, bans, strikes
+~/.alphaai/config.json                   effective config
+~/.alphaai/runs/&lt;runId&gt;/state.json       run state: spec, config, round, version, peers
+~/.alphaai/runs/&lt;runId&gt;/secret           run secret, 32 raw bytes, HMAC key for invites (0600)
+~/.alphaai/runs/&lt;runId&gt;/params.json|.bin  coordinator&#39;s fp32 parameters (lossless)
+~/.alphaai/runs/&lt;runId&gt;/velocity.json|.bin outer Nesterov momentum, for resume
+~/.alphaai/runs/&lt;runId&gt;/reputation.json  per-run agreement, strikes, bans
+~/.alphaai/runs/&lt;runId&gt;/run.log          JSON-lines log
+~/.alphaai/runs/&lt;runId&gt;/checkpoints/     sharded, signed checkpoints
+~/.alphaai/peers/&lt;runId&gt;/                a peer&#39;s local copy, so a restart resumes
+</code></pre>
+<p>Every write is atomic (temp file + rename), so a crash mid-write leaves the previous state intact.
+<code>alphaai run resume &lt;runId&gt;</code> reloads parameters and momentum and continues the schedule.</p>
+<h2 id="coordinator-state-machine">Coordinator state machine</h2>
+<pre><code>  idle ──join──▶ admitting ──quorum──▶ running ──round deadline──▶ aggregating ──▶ running
+                    │                                             │
+                    └── all rejected ─▶ failed                    └── checkpoint due ─▶ saving
+</code></pre>
+<p>Rounds are serialised: there is never more than one open round, so a peer never sees two
+<code>paramsVersion</code>s live. Peers are asynchronous within a round: they train on their own shard and their
+<code>update</code> must arrive before the deadline.</p>
+<h2 id="failure-handling">Failure handling</h2>
+<ul>
+<li><strong>Peer crash</strong>: TCP close marks the slot <code>left</code>; shards are reassigned; the peer reconnects with
+backoff and resyncs if its hash drifted.</li>
+<li><strong>Coordinator crash</strong>: peers retry with backoff; <code>alphaai run resume</code> recreates the coordinator from
+<code>state.json</code>, parameters, momentum and the latest checkpoint.</li>
+<li><strong>Divergent peer</strong>: an applied step whose <code>paramsHash</code> differs from the coordinator&#39;s triggers
+<code>resync</code>; a poisoned or malformed delta earns a strike in <code>reputation.ts</code>.</li>
+<li><strong>Slow link</strong>: the update is skipped this round; <code>staleness</code> bounds how long the peer may lag.</li>
+<li><strong>Worker crash</strong>: <code>bridge.ts</code> restarts it with backoff; the round is skipped, not failed.</li>
+</ul>
+
+</main>
+
+<footer class="doc-foot">
+  <div class="doc-foot-inner">
+    <p>P2P-AAI (AlphaAI) · MIT · rendered from <code>docs/</code></p>
+    <nav aria-label="Footer">
+      <a href="./">All docs</a>
+      <a href="../">Home</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

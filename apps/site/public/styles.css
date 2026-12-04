@@ -1257,6 +1257,37 @@ details p {
   .hero-actions { flex-direction: column; align-items: stretch; }
 }
 
+/* Secondary pages keep a wrapping nav when the main nav collapses into the
+   toggle menu; the home page's toggle is untouched because it has no .subpage. */
+@media (max-width: 860px) {
+  .subpage .head-inner { flex-wrap: wrap; row-gap: .5rem; }
+  .subpage .nav {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: .35rem 1rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    font-size: .82rem;
+  }
+  .subpage .nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: .2rem 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+}
+
+/* One-column card grid for prose pages. */
+.cards--single { grid-template-columns: minmax(0, 1fr); }
+
 /* ─────────────────────────── reduced motion ─────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

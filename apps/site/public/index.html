@@ -7,11 +7,26 @@
 <meta name="description" content="P2P-AAI (AlphaAI) weaves idle Windows, macOS and Linux machines into one training run. DiLoCo rounds, sparse int8 updates, no accounts, no certificate authority." />
 <meta name="theme-color" content="#08090b" />
 <meta name="color-scheme" content="dark" />
+<link rel="canonical" href="https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="P2P-AAI (AlphaAI)" />
+<meta property="og:title" content="P2P-AAI (AlphaAI) — weave idle machines into one training run" />
+<meta property="og:description" content="Peer-to-peer DiLoCo training across Windows, macOS and Linux. Sparse int8 updates, no accounts, no certificate authority." />
+<meta property="og:url" content="https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/" />
+<meta property="og:image" content="https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/og.jpg" />
+<meta property="og:image:alt" content="AlphaAI — weave idle machines into one training run" />
+<meta property="og:image:width" content="1392" />
+<meta property="og:image:height" content="752" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="P2P-AAI (AlphaAI)" />
+<meta name="twitter:description" content="Peer-to-peer DiLoCo training across Windows, macOS and Linux. Sparse int8 updates, no accounts, no certificate authority." />
+<meta name="twitter:image" content="https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/og.jpg" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
 
 <header class="site-head" id="top">
   <div class="wrap head-inner">
@@ -59,10 +74,11 @@
         </p>
 
         <div class="cmd" role="group" aria-label="Install command">
-          <code id="install-cmd"><span class="prompt" aria-hidden="true">$</span> git clone &amp;&amp; bun install &amp;&amp; node packages/core/src/cli.ts node start</code>
+          <code id="install-cmd" data-copy-text="git clone https://github.com/broduer/p2pLLMtraining.git&#10;cd p2pLLMtraining &amp;&amp; node packages/core/src/cli.ts node start"><span class="prompt" aria-hidden="true">$</span> git clone https://github.com/broduer/p2pLLMtraining.git
+<span class="prompt" aria-hidden="true">$</span> cd p2pLLMtraining &amp;&amp; node packages/core/src/cli.ts node start</code>
           <button class="copy" type="button" data-copy="#install-cmd" aria-label="Copy install command">Copy</button>
         </div>
-        <p class="fineprint">Runs from this repository on Node ≥ 22.18. The dashboard opens on <code>127.0.0.1</code> with a one-time token.</p>
+        <p class="fineprint">Requires Node ≥ 22.18 — no install step and no native modules; Bun is only for the development tooling. The dashboard opens on <code>127.0.0.1</code> with a one-time token.</p>
 
         <div class="hero-actions">
           <a class="btn btn-primary" href="#how">See how a round works</a>
@@ -823,8 +839,9 @@ bun run dist:linux      # AppImage + deb</span></code></pre>
 
       <details class="reveal">
         <summary>License?</summary>
-        <p>MIT. The protocol and the security model are in <code>docs/PROTOCOL.md</code> and
-        <code>docs/SECURITY.md</code>; the plan and feature matrix are in <code>PLAN.md</code>.</p>
+        <p>MIT. The protocol and the security model are in <a href="/docs/protocol.html"><code>docs/PROTOCOL.md</code></a>
+        and <a href="/docs/security.html"><code>docs/SECURITY.md</code></a>; the plan and feature matrix are in
+        <code>PLAN.md</code>.</p>
       </details>
     </div>
   </section>
@@ -873,12 +890,15 @@ bun run dist:linux      # AppImage + deb</span></code></pre>
         <a href="#math">Bandwidth</a>
         <a href="#pytorch">PyTorch worker</a>
         <a href="#platforms">Install</a>
+        <a href="/docs/">Documentation</a>
+        <a href="/downloads.html">Downloads</a>
       </div>
       <div>
         <h3>Project</h3>
         <a href="#faq">FAQ</a>
         <a href="#top">Back to top</a>
         <a href="#roadmap">Status</a>
+        <a href="/privacy.html">Privacy</a>
       </div>
     </nav>
 

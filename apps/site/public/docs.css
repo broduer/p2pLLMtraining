@@ -1,0 +1,317 @@
+/* Documentation pages.
+   Layered on styles.css: same ink, bone text, acid accent and mono stack,
+   but with a prose measure instead of the marketing grid. */
+
+:root {
+  --doc-measure: 78ch;
+}
+
+.doc-page {
+  background: var(--ink);
+  color: var(--text);
+  overflow-x: hidden;
+}
+
+/* ── slim header ─────────────────────────────────────────────── */
+
+.doc-head {
+  border-bottom: 1px solid var(--line-soft);
+  background: color-mix(in oklab, var(--ink) 92%, transparent);
+}
+
+.doc-head-inner,
+.doc-foot-inner {
+  max-width: var(--doc-measure);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 1.5rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.doc-head-inner { min-height: 58px; }
+
+.doc-brand {
+  font-weight: 680;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  font-size: .92rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.doc-brand:hover { color: var(--accent); }
+
+.doc-nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: .85rem;
+}
+.doc-nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.doc-nav a:hover { color: var(--accent); }
+
+/* ── prose ───────────────────────────────────────────────────── */
+
+.doc {
+  max-width: var(--doc-measure);
+  margin-inline: auto;
+  padding: clamp(1.6rem, 5vw, 3rem) clamp(1rem, 4vw, 1.5rem) 3.5rem;
+  font-size: 1rem;
+  line-height: 1.72;
+  overflow-wrap: break-word;
+}
+
+.doc > h1 {
+  font-size: clamp(1.75rem, 4.6vw, 2.5rem);
+  line-height: 1.1;
+  letter-spacing: -.025em;
+  margin: 0 0 1rem;
+  text-wrap: balance;
+}
+
+.doc h2 {
+  font-size: clamp(1.2rem, 2.6vw, 1.4rem);
+  line-height: 1.25;
+  margin: 2.6rem 0 .75rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 1rem;
+}
+
+.doc h3 {
+  font-size: 1.05rem;
+  line-height: 1.35;
+  margin: 1.9rem 0 .45rem;
+  color: #fff;
+  scroll-margin-top: 1rem;
+}
+
+.doc h4 {
+  font-size: .98rem;
+  margin: 1.5rem 0 .4rem;
+  color: var(--muted);
+  letter-spacing: .02em;
+  text-transform: none;
+}
+
+.doc p,
+.doc ul,
+.doc ol,
+.doc dl { margin: .95rem 0; }
+
+.doc ul,
+.doc ol { padding-left: 1.35rem; }
+.doc li { margin: .35rem 0; }
+.doc li > p { margin: .35rem 0; }
+
+.doc a {
+  color: var(--accent);
+  text-underline-offset: .18em;
+}
+.doc a:hover { color: #e8ff96; }
+
+.doc strong { color: #fff; font-weight: 620; }
+.doc em { font-style: italic; color: inherit; }
+
+.doc hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2.4rem 0;
+}
+
+.doc blockquote {
+  margin: 1.2rem 0;
+  padding: .7rem 1rem;
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--muted);
+}
+.doc blockquote p { margin: .3rem 0; }
+
+.doc img { max-width: 100%; height: auto; }
+
+/* ── code ────────────────────────────────────────────────────── */
+
+.doc code {
+  font-family: var(--mono);
+  font-size: .86em;
+  font-variant-ligatures: none;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: .08em .34em;
+}
+
+.doc pre {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: .95rem 1.05rem;
+  margin: 1.1rem 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.doc pre code {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: .84rem;
+  line-height: 1.62;
+  color: #d9e6c9;
+}
+
+/* ── tables ──────────────────────────────────────────────────── */
+
+.table-scroll {
+  margin: 1.15rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.doc th,
+.doc td {
+  padding: .5rem .7rem;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc th {
+  color: var(--muted);
+  font-weight: 600;
+  background: var(--ink-2);
+  white-space: nowrap;
+}
+
+.doc tr:last-child td { border-bottom: 0; }
+
+/* ── docs index ──────────────────────────────────────────────── */
+
+.doc-kicker {
+  font-family: var(--mono);
+  font-size: .74rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 .6rem;
+}
+
+.doc-lede {
+  font-size: 1.02rem;
+  color: #cfcdc6;
+  margin: 0 0 1.6rem;
+  max-width: 66ch;
+}
+
+.doc-note {
+  margin-top: 2rem;
+  font-size: .82rem;
+  color: var(--muted-2);
+}
+
+.doc-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.8rem 0 0;
+  display: grid;
+  gap: .7rem;
+}
+
+.doc-list li { margin: 0; }
+
+.doc-list a {
+  display: block;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-decoration: none;
+  transition: border-color .15s ease, background .15s ease;
+}
+.doc-list a:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.doc-list strong {
+  display: block;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.doc-list span {
+  display: block;
+  margin-top: .25rem;
+  color: var(--muted);
+  font-size: .88rem;
+  line-height: 1.55;
+}
+
+/* ── footer ──────────────────────────────────────────────────── */
+
+.doc-foot {
+  border-top: 1px solid var(--line-soft);
+  margin-top: 1rem;
+}
+
+.doc-foot-inner {
+  min-height: 72px;
+  padding-block: 1rem;
+  font-size: .8rem;
+  color: var(--muted-2);
+}
+
+.doc-foot-inner p { margin: 0; }
+.doc-foot-inner code { color: var(--muted); background: none; border: 0; padding: 0; }
+
+.doc-foot-inner nav {
+  display: flex;
+  gap: 1rem;
+}
+.doc-foot-inner a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.doc-foot-inner a:hover { color: var(--accent); }
+
+/* ── small screens ───────────────────────────────────────────── */
+
+@media (max-width: 560px) {
+  .doc { padding-top: 1.4rem; }
+  .doc-head-inner { padding-block: .7rem; }
+  .doc-nav { gap: .8rem; font-size: .8rem; }
+  .doc table { font-size: .8rem; }
+  .doc th,
+  .doc td { padding: .4rem .55rem; }
+  .doc pre { padding: .8rem .85rem; }
+  .doc pre code { font-size: .76rem; }
+  .doc-list a { padding: .85rem .9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-list a { transition: none; }
+}

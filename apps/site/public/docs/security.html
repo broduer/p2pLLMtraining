@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Security model — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="The threat model: what is defended, by which mechanism, and the limits this project states honestly." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../styles.css" />
+<link rel="stylesheet" href="../docs.css" />
+</head>
+<body class="doc-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="doc-head">
+  <div class="doc-head-inner">
+    <a class="doc-brand" href="../" aria-label="AlphaAI home">AlphaAI</a>
+    <nav class="doc-nav" aria-label="Documentation">
+      <a href="../">Home</a>
+      <a href="./">Docs</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="doc ">
+<h1>Security model</h1>
+<p>Threats are listed with the mechanism that answers them and where it lives.
+<code>docs/PROTOCOL.md</code> is normative for the wire format.</p>
+<h2 id="1-who-is-trusted">1. Who is trusted</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th>party</th>
+<th>trusted for</th>
+<th>not trusted for</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>coordinator (run owner)</td>
+<td>correct aggregation, honest round schedule, admission decisions</td>
+<td>reading a peer&#39;s data shard or its raw gradients; its weights are public to the run</td>
+</tr>
+<tr>
+<td>peers</td>
+<td>executing the protocol correctly</td>
+<td>anything — updates are bounded, scored and spot-checked</td>
+</tr>
+<tr>
+<td>seed/relay nodes</td>
+<td>relaying frames, echoing peer lists</td>
+<td>content: frames are end-to-end encrypted and authenticated</td>
+</tr>
+</tbody></table></div>
+<p>A coordinator can still push a wrong <em>global model</em>: the aggregation is deterministic and every peer can
+recompute it from its own inputs plus the broadcast delta, so misbehaviour is detectable after one round
+by peers. It cannot read data a peer never sends.</p>
+<h2 id="2-handshake-and-link-security">2. Handshake and link security</h2>
+<ul>
+<li><strong>Forward secrecy</strong> — ephemeral X25519 per connection; long-term static keys are only used for the
+trust store, never to derive session keys, so a stolen static key cannot decrypt past sessions.</li>
+<li><strong>Endpoint authentication</strong> — Ed25519 signature over the full handshake transcript <code>T</code> (both ephemeral
+keys, both static keys, both signing keys, both nonces, version string). A MITM that swaps any byte
+yields a different <code>T</code> and a failing signature.</li>
+<li><strong>Key separation</strong> — HKDF with distinct <code>info</code> strings (<code>session</code>, <code>c2s</code>, <code>s2c</code>), so the seal and open
+keys differ and an encrypted frame cannot be reflected back to its sender.</li>
+<li><strong>Replay and reorder</strong> — 32-bit sequence in every nonce and in the AAD; receivers reject any frame
+whose sequence does not advance. Handshake nonces are 128-bit random and bound into <code>T</code>, so a
+recorded handshake cannot be replayed against a fresh one.</li>
+<li><strong>Downgrade</strong> — the version string is inside <code>T</code> and the signature; there is exactly one version.</li>
+<li><strong>Truncation / smuggling</strong> — explicit <code>u32BE</code> lengths with a 64 MiB ceiling and a strict decoder; a
+single connection carries one stream, so length confusion has no second interpretation.</li>
+<li><strong>Resource exhaustion</strong> — connection caps per node and per remote address, per-frame ceilings, and
+a handshake timeout; handshakes are cheap but bounded.</li>
+</ul>
+<p>There is no TLS and no CA in this design. That is deliberate: certificate distribution would become the
+weakest link for volunteer peers. If you want tunnel-level hiding, run AlphaAI over WireGuard or a tunnel;
+do not treat that as authentication.</p>
+<h2 id="3-admission-and-identity">3. Admission and identity</h2>
+<ul>
+<li><code>nodeId = hex(SHA-256(ed25519 public key))</code>. Peers are admitted by an <strong>invite token</strong>:
+<code>runId + &quot;.&quot; + expiresAt.toString(36) + &quot;.&quot; + base64url(HMAC-SHA-256(runSecret, runId + &quot;|&quot; + nodeId + &quot;|&quot; + expiresAt))</code>, where <code>runSecret</code> is a 32-byte run secret that only the coordinator keeps. The token is <strong>bound to one node id</strong>, so a leaked token is useless to anyone else, and it expires (7 days by default).</li>
+<li>Tokens expire, and joins after expiry are refused with <code>bad_invite</code>.</li>
+<li>The run manifest pins <code>nodeId → ed25519</code> for the whole peer set and the model spec hash, plus the
+dataset hashes. A pinned key that changes mid-run is refused; a spec or dataset hash mismatch is
+refused before a single sample is trained.</li>
+<li><strong>Trust on first use</strong> for unpinned runs. A second different key for the same <code>nodeId</code> is refused
+outright.</li>
+<li>Optional admission cost: <code>run.verification.powBits</code> (default 0 = off) requires a nonce whose
+<code>SHA-256(nodeId + &quot;|&quot; + runId + &quot;|&quot; + nonce)</code> has at least <code>bits</code> leading zero bits. Cheap Sybil
+resistance for open runs that hand out invites widely.</li>
+</ul>
+<h2 id="4-poisoned-or-sybil-updates">4. Poisoned or Sybil updates</h2>
+<p>The coordinator accepts an update only if all of these hold; otherwise it is rejected with a reason in
+<code>round_result.rejected</code>, counted as a strike, and the round proceeds without it:</p>
+<ol>
+<li><code>round</code> and <code>baseVersion</code> match the open round, and the peer is a member in <code>active</code> state.</li>
+<li>The header&#39;s <code>numel</code> and <code>tensors</code> match the model spec exactly; indices are strictly increasing,
+in range and unique per tensor.</li>
+<li>All dequantized values are finite and <code>|value| ≤ 4 × (maxAbs of the local delta + ε)</code> — a bound that
+rejects a peer returning a huge step while allowing legitimately large early-round steps.</li>
+<li>Payload size is within <code>maxUpdateBytes</code>, and the sparse fraction within <code>max(k, 0.5)</code> of <code>numel</code>.</li>
+<li>Cosine agreement with the robust median pseudogradient is ≥ <code>cosineThreshold</code> (default 0.2), and the
+norm is within <code>normZClamp</code> (default 6) robust z-scores of the median norm.</li>
+<li>The peer&#39;s reputation is above the ban threshold and it has no active strikes (3 strikes → ban for the
+run; bans persist in <code>reputation.json</code>).</li>
+</ol>
+<p>That is defence in depth: shape checks reject malformed and obviously hostile updates cheaply, the bound
+rejects huge steps, cosine/norm statistics reject coordinated poisoning, reputation and bans make repeated
+offence costly, and spot-checks catch a peer that lies about the <em>loss</em> it reports. None of these rely on
+knowing the peer. Note the honest limitation: a <em>coordinated majority</em> of peers can still bias the robust
+mean; with <code>quorumPct</code> at 0.5 the swarm commits when half the active peers agree, so run admission and
+invite distribution are part of the trust model, not an afterthought.</p>
+<h2 id="5-spot-check-recomputation-verification-spotcheckpct">5. Spot-check recomputation (verification.spotCheckPct)</h2>
+<p>With probability <code>spotCheckPct</code> per peer per round the coordinator asks that peer to reproduce the
+round it just reported. The challenge is deterministic (<code>runSeed</code>, round, peer index), and the peer
+replays its exact inner loop from the recorded round-start parameters, optimizer snapshot and error
+feedback residual. It answers with the checksum of the sparse update that replay produces, and the
+coordinator compares that to the checksum the peer sent with its update.</p>
+<p>This catches the realistic failures: a peer that crashed or skipped the round cannot answer at all, a
+peer whose update and replay disagree is inconsistent with its own work, and a peer that fabricates a
+pseudogradient without running the loop cannot produce a matching replay cheaply. It does <strong>not</strong> prove
+the work was honest against a determined liar who trains correctly and then sends a poisoned update —
+that is what the cosine, norm and consensus checks are for. Be honest about the limit: verification
+raises the cost of lying; it does not make lying impossible.</p>
+<h2 id="6-checkpoint-integrity">6. Checkpoint integrity</h2>
+<p>Checkpoint shards are content-addressed (<code>sha256</code>), manifests are signed by the coordinator&#39;s Ed25519 key
+and pinned into the run, and each manifest lists the holders of every shard. Resume verifies every shard
+against its hash before loading, and peers serve shards by hash only — so a peer cannot substitute a
+differently-trained model as a checkpoint.</p>
+<h2 id="7-denial-of-service">7. Denial of service</h2>
+<p>Per-node connection limit, per-remote-address limit, handshake deadline, frame ceiling, bandwidth token
+bucket, and a per-peer round timeout. Peers are free to leave and reconnect; the swarm never blocks a
+round on a single peer.</p>
+<h2 id="8-what-is-deliberately-out-of-scope">8. What is deliberately out of scope</h2>
+<ul>
+<li>Hiding which model or dataset a run trains — run manifests are visible to members, by design.</li>
+<li>Protecting a peer&#39;s <em>local</em> data from the machine it runs on. AlphaAI never exfiltrates it, but the
+operator of that machine sees what its own disk sees.</li>
+<li>Byzantine fault tolerance for the coordinator itself. If the run owner is dishonest and holds a majority
+of peers, it can steer the run — see §4. Run manifests, deterministic aggregation and checkpoint
+hashes make that <em>detectable</em>; they do not make it <em>impossible</em>.</li>
+</ul>
+
+</main>
+
+<footer class="doc-foot">
+  <div class="doc-foot-inner">
+    <p>P2P-AAI (AlphaAI) · MIT · rendered from <code>docs/</code></p>
+    <nav aria-label="Footer">
+      <a href="./">All docs</a>
+      <a href="../">Home</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

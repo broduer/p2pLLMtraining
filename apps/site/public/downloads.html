@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Downloads — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="Install P2P-AAI (AlphaAI) from source or build the desktop shell. v0.1.0 is early access: installers are unsigned CI artifacts until signing is configured." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="canonical" href="https://weft-peer-to-peer-llm-training-un34fe-preview.freebuff.site/downloads.html" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body class="subpage">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/" aria-label="AlphaAI home">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="1" y="1" width="38" height="38" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35" />
+        <path d="M8 12h24M8 20h24M8 28h24" stroke="currentColor" stroke-width="1.6" />
+        <path d="M13 7v26M20 7v26M27 7v26" stroke="#ff9d5c" stroke-width="1.6" opacity=".9" />
+      </svg>
+      <span class="brand-name">AlphaAI</span>
+    </a>
+    <nav class="nav" aria-label="Secondary">
+      <a href="/">Home</a>
+      <a href="/docs/">Docs</a>
+      <a href="/downloads.html" aria-current="page">Downloads</a>
+      <a href="/privacy.html">Privacy</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">Downloads</p>
+      <h1>Run it from source today; signed binaries are next</h1>
+      <p class="section-lede">v0.1.0 is early access. The control plane is plain Node, the desktop shell packages
+      with <code>electron-builder</code>, and no signed installer is published yet. That is the honest status.</p>
+    </div>
+
+    <h2 class="sr-only">Download options</h2>
+    <div class="cards">
+      <article class="card">
+        <h3>From source — all platforms</h3>
+        <p>Requires Node ≥ 22.18. Nothing compiles and nothing installs — the CLI runs straight from the
+        clone. Bun is optional, for the development and test tooling.</p>
+        <div class="cmd cmd--small">
+          <code id="dl-install" data-copy-text="git clone https://github.com/broduer/p2pLLMtraining.git&#10;cd p2pLLMtraining &amp;&amp; node packages/core/src/cli.ts node start"><span class="prompt" aria-hidden="true">$</span> git clone https://github.com/broduer/p2pLLMtraining.git
+<span class="prompt" aria-hidden="true">$</span> cd p2pLLMtraining &amp;&amp; node packages/core/src/cli.ts <span class="cmd-cont">node start</span></code>
+          <button class="copy" type="button" data-copy="#dl-install" aria-label="Copy install commands">Copy</button>
+        </div>
+        <p class="fineprint">The dashboard prints a loopback URL with a one-time token. Stop with <code>Ctrl+C</code>.</p>
+      </article>
+
+      <article class="card">
+        <h3>Desktop shell</h3>
+        <p>Electron builds for Windows (NSIS), macOS (DMG/ZIP) and Linux (AppImage/deb). CI builds all three on
+        every <code>v*</code> tag; the artifacts are <strong>unsigned</strong> until signing certificates and
+        macOS notarisation are configured.</p>
+        <p class="fineprint">Unsigned builds trigger SmartScreen or Gatekeeper warnings. Compare the workflow
+        run to the commit you intend to run.</p>
+        <p><a class="btn btn-ghost" href="https://github.com/broduer/p2pLLMtraining/actions/workflows/desktop.yml">CI-built desktop artifacts</a></p>
+      </article>
+
+      <article class="card">
+        <h3>Build the installer locally</h3>
+        <div class="cmd cmd--small">
+          <code id="dl-desktop" data-copy-text="cd p2pLLMtraining/apps/desktop&#10;bun install&#10;bun run dist"><span class="prompt" aria-hidden="true">$</span> cd p2pLLMtraining/apps/desktop
+<span class="prompt" aria-hidden="true">$</span> bun install
+<span class="prompt" aria-hidden="true">$</span> bun run dist</code>
+          <button class="copy" type="button" data-copy="#dl-desktop" aria-label="Copy desktop build commands">Copy</button>
+        </div>
+        <p class="fineprint">Use <code>dist:win</code>, <code>dist:mac</code> or <code>dist:linux</code> for one
+        target. Output lands in <code>apps/desktop/release/</code>.</p>
+      </article>
+
+      <article class="card">
+        <h3>Checksums</h3>
+        <p>No release artifacts are published yet, so there are no checksums to publish. When a release exists,
+        every artifact ships with a SHA-256 beside it.</p>
+        <p class="fineprint">Verify a download with <code>sha256sum &lt;file&gt;</code> on Linux/macOS or
+        <code>Get-FileHash &lt;file&gt; -Algorithm SHA256</code> on Windows.</p>
+      </article>
+
+      <article class="card">
+        <h3>PyTorch worker (optional)</h3>
+        <p>Real transformer training needs Python and PyTorch. The control plane runs without it.</p>
+        <div class="cmd cmd--small">
+          <code id="dl-python" data-copy-text="python -m venv .venv&#10;. .venv/bin/activate&#10;pip install -r packages/pytorch/requirements.txt"><span class="prompt" aria-hidden="true">$</span> python -m venv .venv &amp;&amp; . .venv/bin/activate
+<span class="prompt" aria-hidden="true">$</span> pip install -r <span class="cmd-cont">packages/pytorch/requirements.txt</span></code>
+          <button class="copy" type="button" data-copy="#dl-python" aria-label="Copy PyTorch setup commands">Copy</button>
+        </div>
+        <p class="fineprint">On Windows activate with <code>.venv\Scripts\activate</code>. Full detail is in
+        <a href="/docs/pytorch.html">docs/PYTORCH.md</a>.</p>
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="1" y="1" width="38" height="38" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35" />
+        <path d="M8 12h24M8 20h24M8 28h24" stroke="currentColor" stroke-width="1.6" />
+        <path d="M13 7v26M20 7v26M27 7v26" stroke="#ff9d5c" stroke-width="1.6" opacity=".9" />
+      </svg>
+      <div>
+        <p class="brand-name">AlphaAI</p>
+        <p class="fineprint">P2P-AAI — peer-to-peer training for language models. MIT licensed.</p>
+      </div>
+    </div>
+    <nav class="foot-nav" aria-label="Footer">
+      <div>
+        <h3>Site</h3>
+        <a href="/">Home</a>
+        <a href="/docs/">Documentation</a>
+        <a href="/downloads.html">Downloads</a>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <a href="/privacy.html">Privacy</a>
+        <a href="https://github.com/broduer/p2pLLMtraining">Repository</a>
+      </div>
+    </nav>
+    <p class="foot-legal">v0.1.0 · early access · MIT. Installers are unsigned CI artifacts until signing is
+    configured. Figures on the home page are illustrative arithmetic unless labelled otherwise.</p>
+  </div>
+</footer>
+
+<script src="main.js" defer></script>
+</body>
+</html>

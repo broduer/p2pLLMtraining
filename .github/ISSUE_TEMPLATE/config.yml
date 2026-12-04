@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/broduer/p2pLLMtraining/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue.
+  - name: Read the documentation first
+    url: https://github.com/broduer/p2pLLMtraining/tree/main/docs
+    about: Protocol, security model, operations, PyTorch worker and roadmap.
+  - name: How to contribute
+    url: https://github.com/broduer/p2pLLMtraining/blob/main/CONTRIBUTING.md
+    about: Setup, the checks a pull request must pass, and the house rules.

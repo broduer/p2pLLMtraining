@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Roadmap — P2P-AAI (AlphaAI)</title>
+<meta name="description" content="What v0.1.0 implements and verifies, and what is explicitly not built yet — kept falsifiable." />
+<meta name="theme-color" content="#08090b" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308090b'/%3E%3Cpath d='M4 9h24M4 16h24M4 23h24M9 4v24M16 4v24M23 4v24' stroke='%23d8ff5f' stroke-width='1.4' opacity='.85'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../styles.css" />
+<link rel="stylesheet" href="../docs.css" />
+</head>
+<body class="doc-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="doc-head">
+  <div class="doc-head-inner">
+    <a class="doc-brand" href="../" aria-label="AlphaAI home">AlphaAI</a>
+    <nav class="doc-nav" aria-label="Documentation">
+      <a href="../">Home</a>
+      <a href="./">Docs</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="doc ">
+<h1>Roadmap</h1>
+<p>Everything under <strong>v0.1.0</strong> is implemented in this repository and covered by a test or a
+verification command. Everything under <strong>next</strong> is not, and is listed so nobody mistakes it for
+shipped work.</p>
+<h2 id="v0-1-0-implemented">v0.1.0 — implemented</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrollable"><table>
+<thead>
+<tr>
+<th>area</th>
+<th>what exists</th>
+<th>how it is checked</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Wire protocol</td>
+<td>framed handshake, AEAD frames, sequence windows, invite admission, snapshots, round messages</td>
+<td><code>test/unit.test.ts</code> (protocol, replay, reflection, framing)</td>
+</tr>
+<tr>
+<td>Identity &amp; trust</td>
+<td>Ed25519 identity, X25519 handshake, trust on first use, pinning, bans</td>
+<td><code>test/unit.test.ts</code></td>
+</tr>
+<tr>
+<td>Algorithm</td>
+<td>DiLoCo inner loop, Nesterov outer step, top-k int8, error feedback</td>
+<td><code>test/unit.test.ts</code>, <code>test/integration.test.ts</code></td>
+</tr>
+<tr>
+<td>Consensus</td>
+<td>canonical int8 hash, exact reconstruction, resync</td>
+<td><code>test/integration.test.ts</code> (3 peers, one hash)</td>
+</tr>
+<tr>
+<td>Robust aggregation</td>
+<td>cosine outliers, norm z-clamp, sample × reputation weights</td>
+<td><code>test/unit.test.ts</code></td>
+</tr>
+<tr>
+<td>Reputation</td>
+<td>agreement EMA, strikes, bans</td>
+<td><code>test/unit.test.ts</code></td>
+</tr>
+<tr>
+<td>Spot-checks</td>
+<td>deterministic audits, replay, verdicts</td>
+<td><code>test/unit.test.ts</code>, <code>test/integration.test.ts</code> (audits on)</td>
+</tr>
+<tr>
+<td>Checkpoints</td>
+<td>sharded, content-addressed, signed, peer-hosted, verified load</td>
+<td><code>test/unit.test.ts</code>, <code>test/integration.test.ts</code></td>
+</tr>
+<tr>
+<td>Data sharding</td>
+<td>byte ranges, UTF-8 alignment, deterministic batches</td>
+<td><code>test/unit.test.ts</code>, <code>test/integration.test.ts</code></td>
+</tr>
+<tr>
+<td>Dashboard &amp; API</td>
+<td>loopback HTTP, bearer token, SSE, ledger, origin checks</td>
+<td><code>alphaai node start</code>, manual</td>
+</tr>
+<tr>
+<td>Resource policy</td>
+<td>bandwidth token bucket, memory floor, battery pause</td>
+<td><code>alphaai doctor</code></td>
+</tr>
+<tr>
+<td>CLI</td>
+<td>id, doctor, config, node start, run create/join/resume/list/status/invite</td>
+<td>manual + integration through the API</td>
+</tr>
+<tr>
+<td>PyTorch worker</td>
+<td>transformer, LoRA, AdamW, sparse int8, bridge</td>
+<td><code>python -m alphaai_pytorch.cli --selftest</code>, <code>test/worker.test.ts</code></td>
+</tr>
+<tr>
+<td>Cross-language hashing</td>
+<td>Python and TypeScript produce the same canonical hash</td>
+<td><code>tools/crosscheck.py</code> + <code>test/crosscheck.ts</code></td>
+</tr>
+<tr>
+<td>Desktop shell</td>
+<td>Electron tray, window, settings, autostart, installers</td>
+<td><code>node --check</code>, <code>electron-builder</code> config, CI workflow</td>
+</tr>
+<tr>
+<td>Marketing site</td>
+<td>static site + Worker, deployed to Freebuff Sites</td>
+<td>preview inspection</td>
+</tr>
+</tbody></table></div>
+<h2 id="next-not-implemented">next — not implemented</h2>
+<ol>
+<li><strong>BPE tokenizer pinned per run.</strong> Today the PyTorch worker uses byte-level tokens
+(<code>--vocab</code> is fixed), so a trained tokenizer is not yet part of the manifest.</li>
+<li><strong>Peer-to-peer shard fetch for resumes.</strong> A peer hosts checkpoint shards and the coordinator can
+ask a peer for a missing shard, but a <em>new</em> coordinator cannot discover a checkpoint from the
+swarm without a local manifest.</li>
+<li><strong>WebRTC transport / hole punching.</strong> Peers behind symmetric NAT need a reachable relay today.</li>
+<li><strong>Remote checkpoint storage.</strong> An optional S3-compatible or R2 target is not wired.</li>
+<li><strong>Hierarchical aggregation.</strong> Aggregation is a single round at the coordinator; a tree of group
+aggregators would help very large swarms.</li>
+<li><strong>Signed installers.</strong> macOS notarisation and Windows code signing are configured in the
+workflow but need the publisher&#39;s certificates.</li>
+<li><strong>Optimizer-state replay for worker spot-checks.</strong> A PyTorch peer cannot replay a round&#39;s
+optimizer state, so its audit is skipped (it says so instead of faking it).</li>
+<li><strong>Run discovery.</strong> Seed addresses and peer exchange exist in the protocol sketch; only manual
+<code>--host</code>/<code>--port</code> joins are wired in the CLI today.</li>
+<li><strong>Multi-run hosts.</strong> One node owns or joins one run at a time.</li>
+<li><strong>Benchmarks.</strong> No throughput or convergence benchmark is claimed. Numbers on the site are
+labelled arithmetic, not measurements.</li>
+</ol>
+
+</main>
+
+<footer class="doc-foot">
+  <div class="doc-foot-inner">
+    <p>P2P-AAI (AlphaAI) · MIT · rendered from <code>docs/</code></p>
+    <nav aria-label="Footer">
+      <a href="./">All docs</a>
+      <a href="../">Home</a>
+      <a href="../downloads.html">Downloads</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

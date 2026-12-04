@@ -44,6 +44,9 @@
     const original = button.textContent;
     button.textContent = text;
     button.dataset.copied = "true";
+    /* announce the result where the page provides a live region */
+    const status = document.getElementById("copy-status");
+    if (status) status.textContent = text;
     window.setTimeout(() => {
       button.textContent = original;
       delete button.dataset.copied;

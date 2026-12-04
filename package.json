@@ -6,7 +6,9 @@
   "license": "MIT",
   "type": "module",
   "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=22.18.0" },
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "test": "node --test packages/core/test/unit.test.ts packages/core/test/integration.test.ts apps/desktop/test/prefs.test.mjs",
     "test:worker": "node --test packages/core/test/worker.test.ts",
@@ -19,15 +21,18 @@
     "typecheck": "tsc -p packages/core/tsconfig.json",
     "alphaai": "node packages/core/src/cli.ts",
     "ui": "node packages/core/src/cli.ts node start",
-
     "desktop": "cd apps/desktop && bun run start",
     "desktop:self-test": "cd apps/desktop && bun run self-test",
     "dist": "cd apps/desktop && bun run dist",
     "worker": "python -m alphaai_pytorch.cli",
-    "check": "bun run typecheck && bun run test"
+    "build:core": "cd packages/core && bun run build",
+    "docs:build": "node tools/build-docs.mjs",
+    "check:site": "node tools/check-site.mjs",
+    "check": "bun run typecheck && bun run test && bun run check:site"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
-    "@types/node": "^24.10.1"
+    "@types/node": "^24.10.1",
+    "marked": "^18.4.0",
+    "typescript": "^5.9.3"
   }
 }

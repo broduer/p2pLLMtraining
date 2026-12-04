@@ -1,19 +1,50 @@
 {
   "name": "@p2p-aai/core",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "P2P-AAI (AlphaAI) control plane: peer-to-peer DiLoCo coordinator, peer, CLI and dashboard",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/broduer/p2pLLMtraining.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/broduer/p2pLLMtraining/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/broduer/p2pLLMtraining/issues"
+  },
+  "keywords": [
+    "p2p",
+    "peer-to-peer",
+    "diloco",
+    "distributed-training",
+    "llm",
+    "federated",
+    "cli"
+  ],
+  "main": "./dist/index.js",
   "exports": {
-    ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    ".": "./dist/index.js",
+    "./package.json": "./package.json",
+    "./*": "./dist/*.js"
   },
   "bin": {
-    "alphaai": "./src/cli.ts"
+    "alphaai": "./dist/cli.js"
   },
-  "engines": { "node": ">=22.18.0" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
+    "build": "node ../../node_modules/typescript/bin/tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "start": "node src/cli.ts node start",
     "test": "node --test test/unit.test.ts test/integration.test.ts"
   }
